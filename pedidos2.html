@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎄 Pide tu tarjeta de Navidad</title>
+<!--
+  PAGINA DE PEDIDOS (publica; va en GitHub, en la misma carpeta que la tarjeta)
+  - El cliente llena sus datos, ve el total y envia el pedido por WhatsApp (el mensaje sale armado).
+  - NO genera links: eso lo haces tu en el generador, despues de ver el Yape.
+  - No guarda nada: todo viaja por el WhatsApp. No necesita imagenes ni la carpeta Recursos.
+  - Para cambiar numero, Yape, relaciones o precios: bloque CONFIGURACION del script
+    (los precios tambien estan en la tabla de la portada de la tarjeta: mantenerlos iguales).
+  - El texto del pedido (funcion armarPedido) tiene el formato que lee el generador: NO CAMBIARLO.
+-->
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; padding: 14px 14px 120px; font-family: 'Times New Roman', serif; background: linear-gradient(135deg, #062616 0%, #0a3820 50%, #062616 100%); min-height: 100vh; color: #fff; }
+.wrap { max-width: 560px; margin: 0 auto; }
+h1 { text-align: center; font-size: 27px; color: #ffd84a; margin: 8px 0 4px; }
+.sub { text-align: center; color: #cfe8d6; margin: 0 0 14px; font-size: 17px; }
+.caja { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.caja h2 { margin: 0 0 8px; font-size: 19px; color: #ffd84a; }
+.lbl { font-weight: bold; font-size: 16px; margin: 12px 0 6px; }
+input[type=text], select { width: 100%; padding: 11px 10px; border: 2px solid #3d6b50; border-radius: 10px; font-size: 16px; font-family: inherit; background: #fff; color: #222; }
+input:focus, select:focus { outline: none; border-color: #ffd84a; }
+.radios { display: flex; gap: 10px; }
+.radios label { flex: 1; cursor: pointer; }
+.radios input { position: absolute; opacity: 0; pointer-events: none; }
+.radios span { display: block; padding: 12px; background: #fff; color: #222; border: 2px solid #3d6b50; border-radius: 10px; text-align: center; font-weight: bold; font-size: 16px; }
+.radios input:checked + span { border-color: #c41e3a; background: #ffe9ed; color: #c41e3a; }
+.radios input:focus-visible + span { outline: 2px solid #ffd84a; }
+.cab { display: flex; gap: 6px; font-size: 14px; color: #cfe8d6; margin: 0 0 4px; padding: 0 0 0 24px; }
+.cab span:first-child { flex: 1; }
+.cab span:last-child { width: 40%; margin-right: 38px; }
+.fila { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.fila .num { width: 18px; text-align: center; color: #ffd84a; font-weight: bold; font-size: 16px; }
+.fila .para { flex: 1; min-width: 0; }
+.fila .rel { width: 40%; }
+.quitar { width: 32px; height: 32px; flex: none; background: none; border: 1px solid #ff9aa8; color: #ff9aa8; border-radius: 8px; cursor: pointer; font-size: 15px; line-height: 1; }
+.btn { display: block; width: 100%; padding: 14px; border: none; border-radius: 30px; font-size: 18px; font-weight: bold; font-family: inherit; cursor: pointer; }
+.btn.agregar { background: transparent; border: 2px dashed #ffd84a; color: #ffd84a; margin-top: 4px; }
+.hint { text-align: center; color: #ffd84a; font-size: 16px; margin: 2px 0 10px; min-height: 0; }
+.info { font-size: 15px; color: #cfe8d6; line-height: 1.5; margin: 0 0 10px; text-align: center; }
+.precios { font-size: 14px; color: #cfe8d6; text-align: center; margin: 6px 0; }
+.err { background: #fdeeee; color: #8a1226; border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 15px; display: none; }
+.respaldo { display: none; text-align: center; margin: 10px 0; color: #ffd84a; font-size: 16px; }
+.barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #062616; border-top: 2px solid #ffd84a; padding: 10px 14px; box-shadow: 0 -6px 18px rgba(0,0,0,0.45); }
+.barra .in { max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+.barra .tot { flex: 1; line-height: 1.1; }
+.barra .cant { font-size: 14px; color: #cfe8d6; }
+.barra .monto { font-size: 30px; font-weight: bold; color: #ffd84a; }
+.btn.enviar { width: auto; flex: none; background: #25D366; color: #fff; font-size: 18px; padding: 15px 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <h1>🎁 Pide tu tarjeta de Navidad</h1>
+    <p class="sub">Llena tus datos y envía tu pedido por WhatsApp.</p>
+
+    <div class="caja">
+        <h2>1. Tus datos</h2>
+        <label class="lbl" for="de" style="margin-top:0">Tu nombre (quien envía la tarjeta)</label>
+        <input type="text" id="de" placeholder="Ej: Freddy" autocomplete="off">
+        <div class="lbl">Tú eres</div>
+        <div class="radios">
+            <label><input type="radio" name="soy" value="Hombre"><span>👨 Hombre</span></label>
+            <label><input type="radio" name="soy" value="Mujer"><span>👩 Mujer</span></label>
+        </div>
+    </div>
+
+    <div class="caja">
+        <h2>2. Tus tarjetas</h2>
+        <div class="cab"><span>Nombre de quien recibe</span><span>Es mi...</span></div>
+        <div id="tarjetas"></div>
+        <button class="btn agregar" type="button" onclick="agregar()">➕ Agregar otra tarjeta</button>
+    </div>
+
+    <div class="hint" id="hint"></div>
+    <p class="info">Después de enviar tu pedido, yapea el total al <b id="yape"></b> y manda tu captura en el mismo chat. Cuando verifiquemos tu Yape, te enviamos tus links para que los reenvíes.</p>
+    <div class="err" id="err"></div>
+    <a class="respaldo" id="respaldo" href="#">¿No se abrió WhatsApp? Toca aquí</a>
+    <p class="precios">1 tarjeta S/ 3 · 2 tarjetas S/ 5 · 3 a más: S/ 2 c/u · 6 a más: S/ 1.5 c/u</p>
+    <p class="precios">Atlanta Editores · Tarjetas navideñas personalizadas</p>
+</div>
+
+<!-- Barra fija abajo: siempre visible, con el total y el boton de enviar -->
+<div class="barra"><div class="in">
+    <div class="tot"><div class="cant" id="cantidad">1 tarjeta</div><div class="monto" id="monto">S/ 3.00</div></div>
+    <button class="btn enviar" type="button" onclick="enviar()">📱 Enviar pedido</button>
+</div></div>
+
+<script>
+/* ===== CONFIGURACION ===== */
+var WHATSAPP = "51984482250";
+var YAPE = "970 020 240";
+
+// Mismas relaciones que el generador (el generador entiende estos NOMBRES; el orden aqui solo afecta al menu).
+// Para agregar una: aqui, en el generador y en la tarjeta. Las mas usadas van primero.
+var RELACIONES = ['Madre', 'Padre', 'Pareja', 'Hijo', 'Hija', 'Amigo', 'Amiga', 'Hermano', 'Hermana', 'Abuelo', 'Abuela', 'Tío', 'Tía', 'Primo', 'Prima', 'Otra persona'];
+
+// Precio total segun la cantidad (misma tabla que la portada de la tarjeta)
+function total(n) {
+    if (n <= 0) return 0;
+    if (n === 1) return 3;
+    if (n === 2) return 5;
+    if (n < 6) return n * 2;      // 3 a 5 tarjetas: S/ 2 cada una
+    return n * 1.5;               // 6 o mas: S/ 1.5 cada una
+}
+
+function limpiar(s) { return (s || '').replace(/[|\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+// Mensaje de ayuda segun la cantidad (se calcula con los precios reales; no inventa nada)
+function pista(n) {
+    var t = total(n), t1 = total(n + 1);
+    if (t1 < t) return '🎁 ¡Con una tarjeta más pagas menos! ' + (n + 1) + ' tarjetas = S/ ' + t1.toFixed(2);
+    var extra = t1 - t;
+    if (n >= 2 && extra <= 1.5) return '🎁 La siguiente tarjeta te sale solo S/ ' + extra.toFixed(2).replace(/\.00$/, '') + ' más';
+    return '';
+}
+
+/* ===== TARJETAS (filas) ===== */
+function agregar(enfocar) {
+    var cont = document.getElementById('tarjetas');
+    var fila = document.createElement('div');
+    fila.className = 'fila tarjeta';
+    var opts = '<option value="">Elige...</option>';
+    for (var i = 0; i < RELACIONES.length; i++) opts += '<option>' + RELACIONES[i] + '</option>';
+    fila.innerHTML =
+        '<span class="num"></span>' +
+        '<input type="text" class="para" placeholder="Ej: Rosario" autocomplete="off" aria-label="Nombre de quien recibe">' +
+        '<select class="rel" aria-label="Quien es para ti">' + opts + '</select>' +
+        '<button type="button" class="quitar" onclick="quitar(this)" aria-label="Quitar esta tarjeta">✕</button>';
+    cont.appendChild(fila);
+    var para = fila.querySelector('.para');
+    // Enter en el nombre: pasa a la siguiente fila, o agrega una nueva si es la ultima
+    para.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var sig = fila.nextElementSibling;
+        if (sig) sig.querySelector('.para').focus();
+        else if (limpiar(para.value)) agregar();
+    });
+    renumerar();
+    if (enfocar !== false) {
+        para.focus();
+        fila.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+}
+
+function quitar(btn) {
+    var cont = document.getElementById('tarjetas');
+    if (cont.children.length <= 1) return;
+    btn.closest('.tarjeta').remove();
+    renumerar();
+}
+
+function renumerar() {
+    var ts = document.querySelectorAll('.tarjeta');
+    for (var i = 0; i < ts.length; i++) {
+        ts[i].querySelector('.num').textContent = i + 1;
+        ts[i].querySelector('.quitar').style.visibility = ts.length > 1 ? 'visible' : 'hidden';
+    }
+    actualizarTotal();
+}
+
+function actualizarTotal() {
+    var n = document.querySelectorAll('.tarjeta').length;
+    var t = total(n);
+    var porUna = (n >= 3) ? ' · S/ ' + (t / n).toFixed(2).replace(/\.00$/, '.0') + ' c/u' : '';
+    document.getElementById('cantidad').textContent = n + (n === 1 ? ' tarjeta' : ' tarjetas') + porUna;
+    document.getElementById('monto').textContent = 'S/ ' + t.toFixed(2);
+    document.getElementById('hint').textContent = pista(n);
+}
+
+/* ===== PEDIDO ===== */
+// Arma el texto del pedido. El generador lee las lineas "PARA: ... | DE: ... | ES MI: ... | SOY: ..."
+function armarPedido() {
+    var errores = [];
+    var de = limpiar(document.getElementById('de').value);
+    var soy = document.querySelector('input[name=soy]:checked');
+    if (!de) errores.push('Escribe tu nombre.');
+    if (!soy) errores.push('Marca si eres hombre o mujer.');
+    var ts = document.querySelectorAll('.tarjeta'), lineas = [];
+    for (var i = 0; i < ts.length; i++) {
+        var para = limpiar(ts[i].querySelector('.para').value);
+        var rel = ts[i].querySelector('.rel').value;
+        if (!para) errores.push('Tarjeta ' + (i + 1) + ': escribe el nombre de quien recibe.');
+        if (!rel) errores.push('Tarjeta ' + (i + 1) + ': elige quién es para ti.');
+        lineas.push((i + 1) + ') PARA: ' + para + ' | DE: ' + de + ' | ES MI: ' + rel + ' | SOY: ' + (soy ? soy.value : ''));
+    }
+    if (errores.length) return { errores: errores };
+    var n = ts.length;
+    var texto = '🎄 PEDIDO DE TARJETAS NAVIDAD 2026\n' +
+                'Cantidad: ' + n + '\n' +
+                'Total a pagar: S/ ' + total(n).toFixed(2) + '\n\n' +
+                lineas.join('\n') + '\n\n' +
+                'Ahora te envío mi voucher de Yape.';
+    return { texto: texto };
+}
+
+// En celulares abre WhatsApp en la misma pestana (los navegadores de Facebook/TikTok bloquean las ventanas nuevas).
+// En computadora lo abre en otra pestana.
+function irAWhatsApp(url) {
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) location.href = url;
+    else window.open(url, '_blank');
+}
+
+function enviar() {
+    var err = document.getElementById('err');
+    var r = armarPedido();
+    if (r.errores) {
+        err.innerHTML = '⚠️ ' + r.errores.join('<br>⚠️ ');
+        err.style.display = 'block';
+        err.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
+    err.style.display = 'none';
+    var url = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(r.texto);
+    var rb = document.getElementById('respaldo');
+    rb.href = url;
+    rb.style.display = 'block';
+    irAWhatsApp(url);
+    // si el usuario sigue en esta pagina, le muestra el enlace de respaldo
+    setTimeout(function () {
+        if (document.visibilityState === 'visible') rb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 1800);
+}
+
+document.getElementById('yape').textContent = YAPE;
+agregar(false);
+</script>
+</body>
+</html>
