@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<!--
+  =====================================================================
+  TARJETA NAVIDENA 2026 - ARCHIVO FUENTE (el legible, para trabajar en local)
+  =====================================================================
+  ESTRUCTURA: cuatro pantallas en un solo archivo
+    1) #invalido : "Este link no es valido"
+    2) #portada  : regalo, boton y propaganda (lo primero que se ve)
+    3) #tarjeta  : la tarjeta con los nombres, el contador y la musica
+    4) #portada2 : portada de VUELTA (la que se ve al regresar de la tarjeta: fondo de Papa Noel, propaganda y precios)
+
+  REGLAS
+    - Este archivo necesita al lado la carpeta  Recursos  (con R mayuscula):
+      wish.png, opoop.png, ror.png, santa1.webp, santa2.webp,
+      sd1.png ... sd10.png, sname1.gif
+    - La CLAVE (en el script) debe ser identica a la del generador.
+    - Aqui se hacen todos los cambios. La version de GitHub se genera
+      desde este archivo (compactada u ofuscada); no se edita a mano.
+    - Abierto con doble clic, sin link, usa los nombres Rosario y Freddy.
+    - v1.23: 26 parentescos nuevos (codigos 17 a 42) y la opcion LIBRE (codigo 50): el cliente escribe como llama a esa
+      persona ("mi princesa") y sale en el titulo. El link de LIBRE lleva 6 partes: PARA|DE|50|SEXO|TEXTO|firma.
+      En local: ?rel=50&t=mi princesa&s=M prueba el Libre.
+    - v1.22: el titulo de arriba, el mensaje rosado y el cierre ("Con cariño, tu hijo") cambian segun a quien va
+      la tarjeta y si quien envia es hombre o mujer. Los textos estan juntos en la tabla RELACIONES (script).
+      El link lleva ahora: PARA|DE|RELACION|SEXO|firma. Los links viejos (PARA|DE|firma) siguen funcionando
+      y muestran el mensaje generico. En local: ?rel=2&s=M prueba otra relacion (rel 1 a 16, s = H o M).
+    - Necesita TRES musicas en Recursos: ajb.mp3 (Jingle Bells), abn.mp3 (Blanca Navidad) y avc.mp3 (El Reno).
+      Suenan en ronda: cada cambio de pantalla pasa a la siguiente (1,2,3,1,2,3...).
+    - Necesita la imagen papanoel.jpg en Recursos (fondo de la portada desde la segunda vez; se cambia en FONDO_VUELTA).
+    - Los numeros de musica (nivel, velocidad, amplificacion) estan juntos en el script,
+      en el bloque CONFIGURACION. Ahi se ajusta todo el sonido.
+  =====================================================================
+-->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+<title>🎄3.Feliz navidad🎄</title>
+
+<style>
+/* ============================================================
+   PANTALLA 2: PORTADA
+   Es una capa que cubre toda la pantalla (position: fixed).
+   Fondo verde oscuro en degradado.
+   ============================================================ */
+#portada, #portada2 {
+    font-family: 'Times New Roman', serif;
+    background: linear-gradient(135deg, #062616 0%, #0a3820 50%, #062616 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 9999;
+}
+
+/* Contenedor de la nieve de la portada. Los copos los crea el JS (funcion copo). */
+.snow {
+    position: fixed;
+    top: -10px;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Cada copo de nieve. Para copos mas grandes o mas tenues cambia font-size u opacity. */
+.snowflake {
+    position: absolute;
+    top: -10px;
+    color: white;
+    font-size: 25px;
+    opacity: 0.9;
+    text-shadow: 0 0 8px rgba(255, 255, 255, 0.8), 0 0 15px rgba(200, 230, 255, 0.6);
+    animation: fall linear infinite;
+    filter: drop-shadow(0 0 3px #fff);
+}
+
+/* Caida del copo: baja hasta el final de la pantalla. */
+@keyframes fall {
+    to {
+        transform: translateY(100vh);
+    }
+}
+
+/* Caja central de la portada (el recuadro oscuro semitransparente).
+   box-sizing: border-box hace que el padding NO sume a la altura (evita que se corte arriba/abajo).
+   padding: arriba derecha abajo izquierda. */
+.container-portada {
+    box-sizing: border-box;
+    text-align: center;
+    padding: 40px 50px 80px 50px;
+    max-width: 750px;
+    width: 100%;
+    background: rgba(10, 30, 22, 0.35);
+    border-radius: 0;
+    box-shadow: 0 0 10px 1px rgba(0, 0, 0, .14), 0 1px 14px 2px rgba(0, 0, 0, .12), 0 0 5px -3px rgba(0, 0, 0, .3);
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+/* Contenedor del regalo. El regalo es un dibujo SVG, asi que font-size no lo afecta.
+   drop-shadow = sombra suave alrededor de todo el regalo (el ultimo numero 0.2 es la fuerza). */
+.gift {
+    font-size: 120px;
+    margin-bottom: 30px;
+    filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.2));
+}
+
+/* PORTADA DE REGRESO (desde la segunda vez): Papa Noel de fondo, con una capa verde oscura encima para que
+   las letras se lean. La imagen se define en FONDO_VUELTA (script). Para que Papa Noel se vea MAS, baja los
+   dos 0.55 de la capa (ej. 0.40); para que se lea MEJOR el texto, subelos. */
+
+/* v2.05: ahora es la cuarta pantalla (#portada2). La capa de encima es negra suave (0.30): bajala para ver MAS la imagen, subela para leer MEJOR. */
+#portada2 {
+    background: linear-gradient(rgba(0, 0, 0, 0.30), rgba(0, 0, 0, 0.30)), var(--fondo-vuelta) center / cover no-repeat;
+}
+
+#portada2 .container-portada {
+    background: transparent;
+}
+
+/* Linea 'para LUCIA' debajo de 'Con Amor'. overflow-wrap hace que un nombre largo baje de linea y no se salga. */
+.para-portada {
+    font-size: 30px;
+    color: #ffd84a;
+    font-weight: bold;
+    font-style: italic;
+    margin: 0 0 18px;
+    overflow-wrap: anywhere;
+}
+
+/* Titulo 'Con Amor' de la portada. El tamano real (32px) esta escrito en linea en el HTML. */
+.portada h1 {
+    font-size: 36px;
+    color: #c41e3a;
+    margin-bottom: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+/* Texto verde 'EN ESTA NAVIDAD'. */
+.subtitle {
+    font-size: 20px;
+    color: #25D366;
+    margin-bottom: 30px;
+    font-style: italic;
+}
+
+/* Texto 'Abre esta tarjeta'. */
+.message-portada {
+    font-size: 19px;
+    color: #999;
+    margin-bottom: 35px;
+    line-height: 1.6;
+}
+
+/* Texto cursiva 'Y te sorprendere...'. */
+.click-hint {
+    font-size: 22px;
+    color: #999;
+    margin-top: 10px;
+    font-style: italic;
+}
+
+/* Boton rojo grande (el de abrir la tarjeta y el de Volver). */
+.open-button {
+    align-self: center;
+    display: inline-block;
+    padding: 15px 30px;
+    min-width: 250px;
+    font-size: 18px;
+    background: linear-gradient(135deg, #c41e3a 0%, #a01729 100%);
+    color: white;
+    text-decoration: none;
+    border-radius: 30px;
+    letter-spacing: 1px;
+    box-shadow: 0 8px 20px rgba(196, 30, 58, 0.4);
+    transition: all 0.3s ease;
+    cursor: pointer;
+    border: none;
+    font-family: 'Times New Roman', serif;
+    font-weight: bold;
+}
+
+/* Boton rojo cuando pasas el mouse por encima. */
+.open-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(196, 30, 58, 0.5);
+    background: linear-gradient(135deg, #d42847 0%, #c41e3a 100%);
+}
+
+/* Adornos de fondo muy tenues (arbolitos, campanas...). Su posicion esta en el HTML. */
+.decoration {
+    position: absolute;
+    font-size: 30px;
+    opacity: 0.2;
+}
+
+/* (YA NO SE USA) Antes eran 3 estrellas emoji encima del regalo; ahora las estrellas van dentro del SVG. */
+.stars {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 40px;
+    color: gold;
+    opacity: 0.8;
+}
+
+/* ============================================================
+   PANTALLA 1: LINK NO VALIDO
+   Oculta por defecto (display: none). El JS la muestra si el link es falso o esta alterado.
+   ============================================================ */
+#invalido {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 20000;
+    background: linear-gradient(135deg, #062616 0%, #0a3820 50%, #062616 100%);
+    color: #fff;
+    font-family: 'Times New Roman', serif;
+    text-align: center;
+    align-items: center;
+    justify-content: center;
+}
+
+#invalido .caja {
+    max-width: 520px;
+    padding: 30px;
+}
+
+#invalido h1 {
+    font-size: 30px;
+    color: #ffd6dc;
+    margin-bottom: 10px;
+}
+
+#invalido p {
+    font-size: 18px;
+    line-height: 1.5;
+    color: #ddd;
+}
+
+#invalido a {
+    display: inline-block;
+    margin-top: 18px;
+    padding: 14px 28px;
+    background: #25D366;
+    color: #fff;
+    font-weight: bold;
+    border-radius: 50px;
+    text-decoration: none;
+}
+
+/* Propaganda EXTRA que solo aparece cuando el usuario VUELVE a la portada (desde la segunda vez).
+   Late suavemente (animacion pulse). Para quitarlo: borra el bloque id="promo-segunda" del HTML. */
+.promo-segunda {
+    display: none;
+    margin-bottom: 18px;
+    animation: pulse 1.8s ease-in-out infinite;
+}
+
+.promo-segunda .titulo {
+    font-size: 24px;
+    color: #ffd84a;
+    font-weight: bold;
+    margin: 6px 0;
+}
+
+.promo-segunda .texto {
+    font-size: 16px;
+    color: #ddd;
+    margin: 4px 0 12px;
+}
+
+.promo-segunda a {
+    display: inline-block;
+    padding: 12px 26px;
+    background: #25D366;
+    color: #fff;
+    font-weight: bold;
+    font-size: 19px;
+    border-radius: 30px;
+    text-decoration: none;
+}
+
+/* ============================================================
+   PANTALLA 3: LA TARJETA
+   ============================================================ */
+body {
+    background: #fff;
+    margin: 0;
+    padding: 0;
+    font-family: 'Times New Roman', serif;
+}
+
+/* Recuadro verde claro de la tarjeta (fondo en degradado). padding: arriba derecha abajo izquierda. */
+.mainContainer {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(to bottom, #c8e9ba 0%, #8aab7a 50%, #6a8b5a 100%);
+    max-width: 750px;
+    margin: 0 auto;
+    text-align: center;
+    padding: 15px 50px 80px 50px;
+    color: #999;
+    box-shadow: 0 0 10px 1px rgba(0, 0, 0, .14), 0 1px 14px 2px rgba(0, 0, 0, .12), 0 0 5px -3px rgba(0, 0, 0, .3);
+    background-size: 100%;
+}
+
+/* Espacio arriba y abajo de los titulos de la tarjeta (0.3em). Sube el numero para separarlos mas. */
+.mainContainer h1 {
+    margin: 0.3em 0;
+}
+
+/* Contenedor de la nieve de la tarjeta (se dibuja encima de todo, sin bloquear toques). */
+#snow-tarjeta {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+}
+
+/* NOMBRE DE DESTINATARIO (PARA). Las letras son transparentes y por dentro se ve el GIF
+   Recursos/sname1.gif. SI EL GIF NO CARGA, EL NOMBRE CASI NO SE VE. */
+#username {
+    color: black;
+    background: linear-gradient(rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.10)), url(Recursos/sname1.gif);
+    background-blend-mode: lighten;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: swing 4s infinite;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    font-size: 85px;
+    padding: 0 10px;
+    font-family: 'Times New Roman', serif;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+/* NOMBRE DEL REMITENTE (DE). Igual que el anterior, con la misma dependencia del GIF. */
+#usernameb {
+    color: black;
+    background: linear-gradient(rgba(0, 0, 50, 0.1), rgba(0, 0, 50, 0.1)), url(Recursos/sname1.gif);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: swing 4s infinite;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    font-size: 80px;
+    padding: 0 10px;
+    font-family: 'Times New Roman', serif;
+    overflow-wrap: anywhere;
+}
+
+/* Bloque del mensaje rosado ('Te deseo que puedas...'). */
+.wishMessage {
+    color: #fff;
+    font-size: 56px;
+    font-weight: bold;
+    margin-top: 20px;
+    text-shadow: 0px 0px 10px #afafaf;
+}
+
+.wishMessage p {
+    margin: 0.3em 0;
+}
+
+/* ---- ANIMACIONES ---- swing: los nombres se balancean. */
+@keyframes swing {
+
+    0%,
+    20%,
+    40%,
+    60%,
+    80%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    10% {
+        transform: rotate(3deg);
+    }
+
+    30% {
+        transform: rotate(-3deg);
+    }
+
+    50% {
+        transform: rotate(3deg);
+    }
+
+    70% {
+        transform: rotate(-3deg);
+    }
+}
+
+/* tada: la imagen crece y se mueve (wish.png y opoop.png). */
+@keyframes tada {
+    0% {
+        transform: scale3d(1, 1, 1);
+    }
+
+    10%,
+    20% {
+        transform: scale3d(.9, .9, .9) rotate3d(0, 0, 1, -3deg);
+    }
+
+    30%,
+    50%,
+    70%,
+    90% {
+        transform: scale3d(1.1, 1.1, 1.1) rotate3d(0, 0, 1, 3deg);
+    }
+
+    40%,
+    60%,
+    80% {
+        transform: scale3d(1.1, 1.1, 1.1) rotate3d(0, 0, 1, -3deg);
+    }
+
+    100% {
+        transform: scale3d(1, 1, 1);
+    }
+}
+
+/* pulse: latido suave (las imagenes ror.png). */
+@keyframes pulse {
+    0% {
+        transform: scale3d(1, 1, 1);
+    }
+
+    50% {
+        transform: scale3d(1.05, 1.05, 1.05);
+    }
+
+    100% {
+        transform: scale3d(1, 1, 1);
+    }
+}
+
+/* Columnas de adornos que suben y bajan a los lados de la tarjeta (m1 izquierda, m2 derecha). */
+.m1 {
+    position: absolute;
+    left: 0;
+    width: 40px;
+    height: 100%;
+    top: 0;
+    color: #000;
+    z-index: 1;
+    overflow: hidden;
+}
+
+.m2 {
+    position: absolute;
+    right: 0;
+    width: 40px;
+    height: 100%;
+    top: 0;
+    color: #000;
+    z-index: 1;
+    overflow: hidden;
+}
+
+/* Contador regresivo (texto rojo). */
+.demo {
+    font-size: 18px;
+    font-weight: 800;
+    color: red;
+}
+
+/* ============================================================
+   AJUSTES PARA PANTALLAS MEDIANAS Y CELULARES
+   ============================================================ */
+/* Hasta 1024px de ancho: nombres y mensaje mas chicos. */
+@media (max-width:1024px) {
+    #username {
+        font-size: 50px !important;
+    }
+
+    #usernameb {
+        font-size: 28px !important;
+    }
+
+    .wishMessage {
+        font-size: 22px !important;
+        line-height: 1.4 !important;
+    }
+
+    .mainContainer {
+        padding: 15px 20px 80px 20px !important;
+    }
+}
+
+/* PORTADA EN CELULARES: reducción moderada */
+/* Hasta 600px de ancho (celulares): portada mas compacta y con scroll.
+   justify-content: flex-start porque en el celular 100vh mide mas de lo visible.
+   No poner margin a la tabla de precios aqui: se descentra. */
+@media (max-width: 600px) {
+    #portada, #portada2 {
+        overflow-y: auto;
+        align-items: flex-start;
+    }
+
+    .container-portada {
+        padding: 12px 20px 20px 20px;
+        justify-content: flex-start;
+    }
+
+    .gift {
+        margin-bottom: 15px;
+    }
+
+    .rg-regalo {
+        width: 155px;
+        height: auto;
+    }
+
+    .subtitle {
+        font-size: 18px;
+        margin: 10px 0 15px;
+    }
+
+    .portada h1 {
+        font-size: 28px !important;
+        margin: 8px 0;
+    }
+
+    .para-portada {
+        font-size: 26px;
+        margin-bottom: 12px;
+    }
+
+    .message-portada {
+        font-size: 18px;
+        margin-bottom: 20px;
+        line-height: 1.4;
+    }
+
+    .click-hint {
+        font-size: 21px;
+    }
+
+    .open-button {
+        font-size: 17px;
+        padding: 14px 26px;
+        min-width: 0;
+    }
+
+    .contacto-info {
+        margin-top: 22px !important;
+    }
+
+    .contacto-info p {
+        font-size: 13px !important;
+        margin: 3px 0 !important;
+    }
+
+    .contacto-info table {
+        font-size: 13px !important;
+    }
+
+    .contacto-info a {
+        display: inline-block;
+        font-size: 17px !important;
+        padding: 8px 18px;
+        background: #25D366;
+        color: #fff !important;
+        border-radius: 25px;
+        margin-top: 4px;
+    }
+
+    /* Boton de la propaganda extra (segunda vez): mas grande que los demas */
+    .promo-segunda .titulo {
+        font-size: 21px;
+    }
+
+    .promo-segunda a {
+        font-size: 19px !important;
+        padding: 12px 24px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+
+
+<!-- ================================== PANTALLA 1: LINK NO VALIDO (se muestra solo si el link esta alterado o no tiene firma) === -->
+<div id="invalido">
+<div class="caja">
+<div style="font-size:70px;">🎁</div>
+<h1>Este link no es válido</h1>
+<p>Para pedir tu tarjeta de Navidad personalizada, escríbenos por WhatsApp.</p>
+<a href="https://wa.me/51984482250?text=Hola,%20quiero%20mi%20tarjeta%20navide%C3%B1a%20personalizada">📱 Pedir mi tarjeta</a>
+</div>
+</div>
+
+
+
+
+<!-- ===================================================================== PANTALLA 2: PORTADA (lo primero que ve el usuario) === -->
+<div id="portada">
+<!-- Nieve de la portada (los copos los crea el JS) -->
+<div class="snow" id="snow"></div>
+<!-- Adornos de fondo muy tenues. top/left/right = su posicion en la pantalla -->
+<div style="position: fixed; width: 100%; height: 100%; top: 0; left: 0; pointer-events: none; z-index: 0;">
+<span class="decoration" style="top: 8%; left: 13%;">🎄</span>
+<span class="decoration" style="top: 15%; right: 12%;">⭐</span>
+<span class="decoration" style="top: 75%; left: 11%;">🎅</span>
+<span class="decoration" style="top: 65%; right: 13%;">🔔</span>
+<span class="decoration" style="top: 45%; left: 15%;">🎁</span>
+<span class="decoration" style="top: 85%; right: 18%;">⛄</span>
+<span class="decoration" style="top: 25%; left: 20%;">🌟</span>
+<span class="decoration" style="top: 35%; right: 22%;">🎄</span>
+</div>
+<!-- Caja central. Un clic en cualquier parte abre la tarjeta (abrirTarjeta) -->
+<div class="container-portada portada">
+<!-- REGALO SVG ANIMADO. Tamano: width="190" en la etiqueta svg (en celular lo manda el CSS: .rg-regalo) -->
+
+<div class="gift">
+<svg class="rg-regalo" viewBox="0 -10 200 200" width="205" role="img" aria-label="Regalo de Navidad" xmlns="http://www.w3.org/2000/svg">
+<!-- Animaciones del regalo. rgSalto = salto de la caja (1.4s = velocidad; -29px = altura del salto). rgBrilla = estrella central. rgSuave = estrellas laterales. rgSube = chispas -->
+<style>
+.rg-regalo { display:block; margin:0 auto; overflow:visible; }
+.rg-caja, .rg-tapa, .rg-brilla, .rg-suave, .rg-chispa { transform-box: fill-box; transform-origin: 50% 100%; }
+.rg-caja  { animation: rgSalto 1.4s ease-in-out infinite; }
+.rg-tapa  { animation: rgTapa 1.4s ease-in-out infinite; }
+.rg-brilla{ transform-origin: 50% 50%; animation: rgBrilla 1.8s ease-in-out infinite; }
+.rg-suave { transform-origin: 50% 50%; opacity: 0.2; animation: rgSuave 2.2s ease-in-out infinite; }
+.rg-chispa{ transform-origin: 50% 50%; opacity: 0; animation: rgSube 2.6s ease-out infinite; }
+@keyframes rgSalto {
+0%,100% { transform: translateY(0) scale(1,1); }
+10%     { transform: translateY(0) scale(1.05,.94); }
+30%     { transform: translateY(-29px) scale(.97,1.04); }
+50%     { transform: translateY(0) scale(1.04,.96); }
+60%     { transform: translateY(0) scale(1,1); }
+}
+@keyframes rgTapa {
+0%,20%,60%,100% { transform: translateY(0) rotate(0deg); }
+35% { transform: translateY(-7px) rotate(-3deg); }
+45% { transform: translateY(-3px) rotate(2deg); }
+}
+@keyframes rgBrilla { 0%,100% { opacity:.95; transform:scale(.9); } 50% { opacity:1; transform:scale(1.12); } }
+@keyframes rgSuave  { 0%,100% { opacity:.3;  transform:scale(.85); } 50% { opacity:.75; transform:scale(1.1); } }
+@keyframes rgSube   { 0% { opacity:0; transform:translateY(0) scale(.6); } 25% { opacity:1; } 100% { opacity:0; transform:translateY(-42px) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rg-regalo * { animation: none !important; } .rg-chispa { display:none; } }
+</style>
+
+<!-- COLORES del regalo: rgCaja = caja, rgTapaG = tapa, rgCinta = cinta y mono, rgOro = estrellas. Cada color esta dos veces (arriba/abajo) para que sea plano -->
+
+<defs>
+<linearGradient id="rgCaja"><stop offset="0" stop-color="#E0BA30"/><stop offset="1" stop-color="#E0BA30"/></linearGradient>
+<linearGradient id="rgTapaG"><stop offset="0" stop-color="#EBC048"/><stop offset="1" stop-color="#EBC048"/></linearGradient>
+<linearGradient id="rgCinta"><stop offset="0" stop-color="#D91E4C"/><stop offset="1" stop-color="#D91E4C"/></linearGradient>
+<linearGradient id="rgOro"><stop offset="0" stop-color="#FFD84A"/><stop offset="1" stop-color="#FFD84A"/></linearGradient>
+</defs>
+
+<!-- Sombra del piso bajo la caja (opacity = fuerza de la sombra) -->
+<ellipse cx="100" cy="180" rx="58" ry="7" fill="#000" opacity=".25"/>
+<!-- Estrellas: la primera es la grande del centro, las otras dos son las laterales -->
+<g transform="translate(0,-8)">
+<polygon class="rg-brilla" points="100.0,7.0 105.3,20.7 120.0,21.5 108.6,30.8 112.3,45.0 100.0,37.0 87.7,45.0 91.4,30.8 80.0,21.5 94.7,20.7" fill="url(#rgOro)" style="animation-delay:0s"/>
+<polygon class="rg-suave" points="42,18 46,30 58,34 46,38 42,50 38,38 26,34 38,30" fill="url(#rgOro)" style="animation-delay:.6s"/>
+<polygon class="rg-suave" points="158,18 162,30 174,34 162,38 158,50 154,38 142,34 154,30" fill="url(#rgOro)" style="animation-delay:1.2s"/>
+</g>
+<!-- Chispas que suben desde la caja -->
+<polygon class="rg-chispa" points="68,60 70,65 75,67 70,69 68,74 66,69 61,67 66,65" fill="#FFF08A" style="animation-delay:.2s"/>
+<polygon class="rg-chispa" points="132,60 134,65 139,67 134,69 132,74 130,69 125,67 130,65" fill="#FFF08A" style="animation-delay:.9s"/>
+<polygon class="rg-chispa" points="100,56 102,61 107,63 102,65 100,70 98,65 93,63 98,61" fill="#FFFFFF" style="animation-delay:1.5s"/>
+<!-- Caja (cuerpo + cinta vertical) y, adentro, la tapa con el mono -->
+<g class="rg-caja">
+<rect x="38" y="100" width="124" height="74" rx="9" fill="url(#rgCaja)"/>
+<rect x="88" y="100" width="24" height="74" fill="url(#rgCinta)"/>
+<!-- Tapa con cinta y mono (se levanta un poquito al saltar) -->
+<g class="rg-tapa">
+<rect x="28" y="76" width="144" height="28" rx="9" fill="url(#rgTapaG)"/>
+<rect x="88" y="76" width="24" height="28" fill="url(#rgCinta)"/>
+<path d="M100 76 C86 40 46 44 54 66 C58 78 84 82 100 76 Z" fill="url(#rgCinta)" stroke="#A8153E" stroke-width="1.5"/>
+<path d="M100 76 C114 40 154 44 146 66 C142 78 116 82 100 76 Z" fill="url(#rgCinta)" stroke="#A8153E" stroke-width="1.5"/>
+<rect x="90" y="66" width="20" height="16" rx="6" fill="#A8153E"/>
+</g>
+</g>
+</svg>
+</div>
+
+
+<!-- Textos de la portada -->
+<p class="subtitle">EN ESTA NAVIDAD</p>
+<h1 style="font-size: 32px; white-space: nowrap;">🎄 Con Mucho Afecto 🎄</h1>
+<!-- Nombre del destinatario (lo escribe el JS desde el link). Sale en todas las vueltas -->
+<p class="para-portada" id="para-portada"></p>
+
+<p class="message-portada">Abre tu tarjeta<br>
+<span class="click-hint">Y te sorprenderé...</span>
+</p>
+
+<!-- Boton de abrir (el clic lo recibe la caja de arriba, por eso el boton no tiene onclick) -->
+<button class="open-button" type="button" onclick="abrirTarjeta()">🎄 Click para Abrir tu Tarjeta 🎄</button>
+<img src="Recursos/campana.gif" alt="" style="display:block; margin:10px auto 0; width:180px; max-width:50%;">
+
+<!-- PROPAGANDA: pedidos, WhatsApp, Yape y precios -->
+<div class="contacto-info" style="margin-top: 2vh;">
+
+<p style="font-size: 19px; color: rgb(206, 206, 206); margin: 5px 0px;">
+<a href="https://feeliz-navidad.github.io/SORPRESA-2026/1PedidosTNav.2026.05.html" target="_blank" onclick="event.stopPropagation()" style="color: inherit; text-decoration: none;">💝 Haga sus pedidos AQUI 💝</a>
+</p>
+</div>
+
+</div>
+</div>
+
+
+<!-- ===================================================================== PANTALLA 4: PORTADA DE VUELTA (se ve al regresar de la tarjeta; el bucle va entre #tarjeta y #portada2) === -->
+<div id="portada2" style="display:none">
+<!-- Nieve de la portada (los copos los crea el JS) -->
+<div class="snow" id="snow2"></div>
+<!-- Adornos de fondo muy tenues. top/left/right = su posicion en la pantalla -->
+<div style="position: fixed; width: 100%; height: 100%; top: 0; left: 0; pointer-events: none; z-index: 0;">
+<span class="decoration" style="top: 8%; left: 10%;">🎄</span>
+<span class="decoration" style="top: 15%; right: 12%;">⭐</span>
+<span class="decoration" style="top: 75%; left: 8%;">🎅</span>
+<span class="decoration" style="top: 65%; right: 10%;">🔔</span>
+<span class="decoration" style="top: 45%; left: 15%;">🎁</span>
+<span class="decoration" style="top: 85%; right: 18%;">⛄</span>
+<span class="decoration" style="top: 25%; left: 20%;">🌟</span>
+<span class="decoration" style="top: 55%; right: 22%;">🎄</span>
+</div>
+<!-- Caja central. Un clic en cualquier parte abre la tarjeta (abrirTarjeta) -->
+<div class="container-portada portada">
+<!-- REGALO SVG ANIMADO. Tamano: width="190" en la etiqueta svg (en celular lo manda el CSS: .rg-regalo) -->
+<div class="gift">
+<svg class="rg-regalo" viewBox="0 -10 200 200" width="190" role="img" aria-label="Regalo de Navidad" xmlns="http://www.w3.org/2000/svg">
+<!-- Animaciones del regalo. rgSalto = salto de la caja (1.4s = velocidad; -29px = altura del salto). rgBrilla = estrella central. rgSuave = estrellas laterales. rgSube = chispas -->
+
+<style>
+.rg-regalo { display:block; margin:0 auto; overflow:visible; }
+.rg-caja, .rg-tapa, .rg-brilla, .rg-suave, .rg-chispa { transform-box: fill-box; transform-origin: 50% 100%; }
+.rg-caja  { animation: rgSalto 1.4s ease-in-out infinite; }
+.rg-tapa  { animation: rgTapa 1.4s ease-in-out infinite; }
+.rg-brilla{ transform-origin: 50% 50%; animation: rgBrilla 1.8s ease-in-out infinite; }
+.rg-suave { transform-origin: 50% 50%; opacity: 0.2; animation: rgSuave 2.2s ease-in-out infinite; }
+.rg-chispa{ transform-origin: 50% 50%; opacity: 0; animation: rgSube 2.6s ease-out infinite; }
+@keyframes rgSalto {
+0%,100% { transform: translateY(0) scale(1,1); }
+10%     { transform: translateY(0) scale(1.05,.94); }
+30%     { transform: translateY(-29px) scale(.97,1.04); }
+50%     { transform: translateY(0) scale(1.04,.96); }
+60%     { transform: translateY(0) scale(1,1); }
+}
+@keyframes rgTapa {
+0%,20%,60%,100% { transform: translateY(0) rotate(0deg); }
+35% { transform: translateY(-7px) rotate(-3deg); }
+45% { transform: translateY(-3px) rotate(2deg); }
+}
+@keyframes rgBrilla { 0%,100% { opacity:.95; transform:scale(.9); } 50% { opacity:1; transform:scale(1.12); } }
+@keyframes rgSuave  { 0%,100% { opacity:.3;  transform:scale(.85); } 50% { opacity:.75; transform:scale(1.1); } }
+@keyframes rgSube   { 0% { opacity:0; transform:translateY(0) scale(.6); } 25% { opacity:1; } 100% { opacity:0; transform:translateY(-42px) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rg-regalo * { animation: none !important; } .rg-chispa { display:none; } }
+</style>
+<!-- COLORES del regalo: rgCaja = caja, rgTapaG = tapa, rgCinta = cinta y mono, rgOro = estrellas. Cada color esta dos veces (arriba/abajo) para que sea plano -->
+<defs>
+<linearGradient id="rgCaja2"><stop offset="0" stop-color="#E0BA30"/><stop offset="1" stop-color="#E0BA30"/></linearGradient>
+<linearGradient id="rgTapaG2"><stop offset="0" stop-color="#EBC048"/><stop offset="1" stop-color="#EBC048"/></linearGradient>
+<linearGradient id="rgCinta2"><stop offset="0" stop-color="#D91E4C"/><stop offset="1" stop-color="#D91E4C"/></linearGradient>
+<linearGradient id="rgOro2"><stop offset="0" stop-color="#FFD84A"/><stop offset="1" stop-color="#FFD84A"/></linearGradient>
+</defs>
+<!-- Sombra del piso bajo la caja (opacity = fuerza de la sombra) -->
+<ellipse cx="100" cy="180" rx="58" ry="7" fill="#000" opacity=".25"/>
+<!-- Estrellas: la primera es la grande del centro, las otras dos son las laterales -->
+<g transform="translate(0,-8)">
+<polygon class="rg-brilla" points="100.0,7.0 105.3,20.7 120.0,21.5 108.6,30.8 112.3,45.0 100.0,37.0 87.7,45.0 91.4,30.8 80.0,21.5 94.7,20.7" fill="url(#rgOro2)" style="animation-delay:0s"/>
+<polygon class="rg-suave" points="42,18 46,30 58,34 46,38 42,50 38,38 26,34 38,30" fill="url(#rgOro2)" style="animation-delay:.6s"/>
+<polygon class="rg-suave" points="158,18 162,30 174,34 162,38 158,50 154,38 142,34 154,30" fill="url(#rgOro2)" style="animation-delay:1.2s"/>
+</g>
+<!-- Chispas que suben desde la caja -->
+<polygon class="rg-chispa" points="68,60 70,65 75,67 70,69 68,74 66,69 61,67 66,65" fill="#FFF08A" style="animation-delay:.2s"/>
+<polygon class="rg-chispa" points="132,60 134,65 139,67 134,69 132,74 130,69 125,67 130,65" fill="#FFF08A" style="animation-delay:.9s"/>
+<polygon class="rg-chispa" points="100,56 102,61 107,63 102,65 100,70 98,65 93,63 98,61" fill="#FFFFFF" style="animation-delay:1.5s"/>
+<!-- Caja (cuerpo + cinta vertical) y, adentro, la tapa con el mono -->
+<g class="rg-caja">
+<rect x="38" y="100" width="124" height="74" rx="9" fill="url(#rgCaja2)"/>
+<rect x="88" y="100" width="24" height="74" fill="url(#rgCinta2)"/>
+<!-- Tapa con cinta y mono (se levanta un poquito al saltar) -->
+<g class="rg-tapa">
+<rect x="28" y="76" width="144" height="28" rx="9" fill="url(#rgTapaG2)"/>
+<rect x="88" y="76" width="24" height="28" fill="url(#rgCinta2)"/>
+<path d="M100 76 C86 40 46 44 54 66 C58 78 84 82 100 76 Z" fill="url(#rgCinta2)" stroke="#A8153E" stroke-width="1.5"/>
+<path d="M100 76 C114 40 154 44 146 66 C142 78 116 82 100 76 Z" fill="url(#rgCinta2)" stroke="#A8153E" stroke-width="1.5"/>
+<rect x="90" y="66" width="20" height="16" rx="6" fill="#A8153E"/>
+</g>
+</g>
+</svg>
+</div>
+<!-- Textos de la portada -->
+<p class="subtitle">EN ESTA NAVIDAD</p>
+<h1 style="font-size: 32px; white-space: nowrap;">🎄 Con Mucho Cariño y Afecto 🎄</h1>
+<!-- Nombre del destinatario (lo escribe el JS desde el link). Sale en todas las vueltas -->
+<p class="para-portada" id="para-portada2"></p>
+
+<p class="message-portada">
+Abre tu tarjeta otra vez<br>
+<span class="click-hint">Y te volveré a sorprender...</span>
+</p>
+
+<!-- Boton de abrir (el clic lo recibe la caja de arriba, por eso el boton no tiene onclick) -->
+
+<button class="open-button" type="button" onclick="abrirTarjeta()">🎄 Volver a abrir tu tarjeta 🎄</button>
+
+<!-- PROPAGANDA: pedidos, WhatsApp, Yape y precios -->
+<div class="contacto-info" style="margin-top: 30px;">
+
+<!-- PROPAGANDA EXTRA: en esta pantalla siempre esta visible -->
+<div class="promo-segunda" style="display:block">
+<div class="titulo">💝 ¿Te gustó tu tarjeta? ¡Adquiere ya la tuya! 💝</div>
+<div class="texto">Sorprende tú también a quien quieres. Pídela ahora en línea.</div>
+<a href="https://feeliz-navidad.github.io/SORPRESA-2026/1PedidosTNav.2026.05.html" target="_blank" onclick="event.stopPropagation()">📱 Pedir mi tarjeta ahora</a>
+</div>
+
+<p style="font-size: 19px; color: rgb(206, 206, 206); margin: 5px 0px;">
+<a href="https://feeliz-navidad.github.io/SORPRESA-2026/1PedidosTNav.2026.05.html" target="_blank" onclick="event.stopPropagation()" style="color: inherit; text-decoration: none;">💝 Haga sus prrrredidos AQUI 💝</a>
+</p>
+
+<div>
+<p></p>
+<p style="font-size: 16px; color: rgb(136, 136, 136); margin: 5px 0px;">
+Precio por Tarjeta
+</p>
+<!-- TABLA DE PRECIOS: cada <tr> es una fila; el primer <td> es la cantidad y el segundo el precio -->
+<table style="margin: 1px auto 0px; border-collapse: collapse; font-size: 15px; color: rgb(136, 136, 153);">
+<tbody>
+<tr>
+<td style="padding: 1px 25px 1px 0; text-align: left;">1 Tarjeta</td>
+<td style="padding: 1px 0; text-align: right;">S/ 3.0</td>
+</tr>
+<tr>
+<td style="padding: 1px 25px 1px 0; text-align: left;">2 Tarjetas</td>
+<td style="padding: 1px 0; text-align: right;">S/ 5.0</td>
+</tr>
+<tr>
+<td style="padding: 1px 25px 1px 0; text-align: left;">3 Tarjetas a más</td>
+<td style="padding: 1px 0; text-align: right;">cada una S/ 2.0</td>
+</tr>
+<tr>
+<td style="padding: 1px 25px 1px 0; text-align: left;">6 Tarjetas a más</td>
+<td style="padding: 1px 0; text-align: right;">cada una S/ 1.5</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+</div>
+</div>
+</div>
+
+
+<!-- ========================================================================= PANTALLA 3: LA TARJETA (se ve al abrir) === -->
+<div class="mainContainer" id="tarjeta">
+<!-- Nieve de la tarjeta -->
+<div class="snow" id="snow-tarjeta"></div>
+<!-- Columna de adornos izquierda (sube). Las imagenes sd1..sd10 estan en la carpeta Recursos -->
+<marquee class="m1" behavior="scroll" direction="up" scrolldelay="0">
+<br>
+<img src="Recursos/sd1.png" width="28px"><br><br>
+<img src="Recursos/sd2.png" width="28px"><br><br>
+<img src="Recursos/sd3.png" width="28px"><br><br>
+<img src="Recursos/sd4.png" width="28px"><br><br>
+<img src="Recursos/sd5.png" width="28px"><br><br>
+<img src="Recursos/sd6.png" width="28px"><br><br>
+<img src="Recursos/sd7.png" width="28px"><br><br>
+<img src="Recursos/sd8.png" width="28px"><br><br>
+<img src="Recursos/sd9.png" width="28px"><br><br>
+<img src="Recursos/sd10.png" width="28px"><br><br>
+<img src="Recursos/sd1.png" width="28px"><br><br>
+<img src="Recursos/sd2.png" width="28px"><br><br>
+<img src="Recursos/sd3.png" width="28px"><br><br>
+<img src="Recursos/sd4.png" width="28px"><br><br>
+<img src="Recursos/sd5.png" width="28px"><br><br>
+<img src="Recursos/sd6.png" width="28px"><br><br>
+<img src="Recursos/sd7.png" width="28px"><br><br>
+<img src="Recursos/sd8.png" width="28px"><br><br>
+<img src="Recursos/sd9.png" width="28px"><br><br>
+<img src="Recursos/sd10.png" width="28px"><br><br>
+</marquee>
+<!-- Columna de adornos derecha (baja) -->
+<marquee class="m2" behavior="scroll" direction="down" scrolldelay="0">
+<br>
+<img src="Recursos/sd1.png" width="28px"><br><br>
+<img src="Recursos/sd2.png" width="28px"><br><br>
+<img src="Recursos/sd3.png" width="28px"><br><br>
+<img src="Recursos/sd4.png" width="28px"><br><br>
+<img src="Recursos/sd5.png" width="28px"><br><br>
+<img src="Recursos/sd6.png" width="28px"><br><br>
+<img src="Recursos/sd7.png" width="28px"><br><br>
+<img src="Recursos/sd8.png" width="28px"><br><br>
+<img src="Recursos/sd9.png" width="28px"><br><br>
+<img src="Recursos/sd10.png" width="28px"><br><br>
+<img src="Recursos/sd1.png" width="28px"><br><br>
+<img src="Recursos/sd2.png" width="28px"><br><br>
+<img src="Recursos/sd3.png" width="28px"><br><br>
+<img src="Recursos/sd4.png" width="28px"><br><br>
+<img src="Recursos/sd5.png" width="28px"><br><br>
+<img src="Recursos/sd6.png" width="28px"><br><br>
+<img src="Recursos/sd7.png" width="28px"><br><br>
+<img src="Recursos/sd8.png" width="28px"><br><br>
+<img src="Recursos/sd9.png" width="28px"><br><br>
+<img src="Recursos/sd10.png" width="28px"><br><br>
+</marquee>
+<!-- Titulo superior (lo escribe el JS segun la relacion: tabla RELACIONES) -->
+<h1><span id="titulo-tarjeta" style="text-shadow: silver 1px 1px 3px; color: blue;"></span></h1>
+<!-- NOMBRE DEL DESTINATARIO (lo escribe el JS desde el link) -->
+<h1 id="username"></h1>
+<!-- Imagen 'Deseandote' -->
+<img src="Recursos/wish.png" style="animation: tada 4s infinite;" width="50%" height="auto">
+<!-- Contador regresivo (lo escribe el JS) -->
+<div class="demo">
+<p id="demo"></p>
+</div>
+<br>
+<!-- Imagen 'Feliz Navidad' -->
+<img src="Recursos/opoop.png" style="animation: tada 4s infinite;" width="75%" height="auto"><br>
+<br><br>
+<!-- Los dos Santas animados -->
+<img style="width:45%;height:30%;" src="Recursos/santa1.webp">
+<img style="width:45%;height:30%;" src="Recursos/santa2.webp">
+<!-- MENSAJE ROSADO (el texto de deseos) -->
+<div class="wishMessage" style="text-shadow: 1px 1px 3px white, 1px 1px 3px white, -1px -1px 3px white, -1px -1px 3px white;">
+<img src="Recursos/ror.png" style="animation: pulse 0s infinite;" width="90%" height="4%">
+<!-- Las 5 lineas del mensaje las escribe el JS (tabla RELACIONES) -->
+<div id="mensaje-tarjeta"></div>
+<br>
+<span style="text-shadow: black 1px 1px 3px; color: blue;">
+!!&nbsp;&nbsp;FELIZ NAVIDAD 2026&nbsp;&nbsp;!!
+</span>
+<p></p>
+<img src="Recursos/ror.png" style="animation: pulse 0s infinite;" width="90%" height="4%">
+</div>
+<br>
+<!-- Remitente -->
+<h3><span id="cierre-tarjeta" style="text-shadow: silver 1px 1px 3px; color: blue;"></span></h3>
+<!-- NOMBRE DEL REMITENTE (lo escribe el JS desde el link) -->
+<h1 id="usernameb"></h1>
+<br>
+<!-- Fecha -->
+<h1><span style="text-shadow: silver 1px 1px 3px; color: blue; font-size: 22px;">25 DE DICIEMBRE - 2026</span></h1>
+<br>
+<!-- Boton VOLVER: regresa a la portada (con Papa Noel de fondo), pasa a la siguiente musica y muestra la propaganda extra. Desde ahi se puede volver a entrar -->
+<button class="open-button" type="button" onclick="volverPortada()" style="margin-top:2px;">✨ Continuar ✨</button>
+</div>
+
+
+
+<!-- ----------- MUSICAS (3, en ronda). Cada una suena en bucle hasta que el usuario cambia de pantalla; ahi pasa a la siguiente -->
+<audio id="musica1" loop preload="auto" style="display:none!important">
+<source src="Recursos/ajb.mp3" type="audio/mpeg">
+</audio>
+<audio id="musica2" loop preload="auto" style="display:none!important">
+<source src="Recursos/abn.mp3" type="audio/mpeg">
+</audio>
+<audio id="musica3" loop preload="auto" style="display:none!important">
+<source src="Recursos/avc.mp3" type="audio/mpeg">
+</audio>
+
+
+
+<script>
+/* ============================================================
+   CONFIGURACION (lo que mas vas a tocar)
+   ============================================================ */
+var CLAVE = "ATLANTA-SORPRESA-2026";   // palabra secreta: DEBE SER IDENTICA a la del generador
+var FECHA_NAVIDAD = "december 25, 2026 00:00:00";   // hasta cuando cuenta el contador
+
+/* Imagen de fondo de la portada cuando el usuario VUELVE (desde la segunda vez). Debe estar en Recursos.
+   Nombre en minusculas y sin espacios (GitHub distingue mayusculas). Si la imagen es .webp o .png, cambia la extension aqui. */
+var FONDO_VUELTA = "Recursos/papanoel.jpg";
+
+/* ---- AJUSTES DE MUSICA (todos los numeros del sonido estan aqui) ----
+   Hay TRES canciones, en este orden: 1 = ajb.mp3 (Jingle Bells), 2 = abn.mp3 (Blanca Navidad), 3 = avc.mp3 (El Reno).
+   NIVELES     : volumen de cada cancion, de 0 a 1 (1 = el del archivo). En LOCAL solo se puede BAJAR:
+                 baja la que suene mas fuerte hasta que las tres suenen parejas.
+   VELOCIDADES : 1 = original; 0.9 = 10% mas lenta; 1.1 = 10% mas rapida. Rango comodo: 0.9 a 1.1
+                 (el tono no cambia). Funciona igual en local y en linea.
+   AMPLIFICACION_ONLINE : sube TODO por igual, pero SOLO cuando la tarjeta esta en internet
+                 (en local el navegador no lo permite). Probar en el celular: si distorsiona, bajar. */
+var NIVELES = [0.55, 1, 0.9];           // [Jingle Bells, Blanca Navidad, El Reno]
+var VELOCIDADES = [1, 1, 1];       // [Jingle Bells, Blanca Navidad, El Reno]
+var AMPLIFICACION_ONLINE = 1.8;    // 1 = sin amplificar; 1.2 = 20% mas fuerte
+
+/* ============================================================
+   MENSAJES POR RELACION  (aqui se edita todo el texto)
+   La clave (1 a 16) es el codigo que lleva el link: NO cambiar los numeros, solo los textos. Para agregar
+   una relacion nueva, ponla al final (17...) y agregala igual en el generador y en la pagina de pedidos.
+     titulo  : frase de arriba (el nombre del destinatario sale debajo)
+     mensaje : 5 lineas (lineas cortas se leen mejor en el celular)
+     cierre  : H = si quien envia es hombre, M = si es mujer (el nombre del remitente sale debajo)
+   ============================================================ */
+var MSG_HERMANO = ["Gracias por ser mi compañero de vida,", "por las risas y los recuerdos juntos.", "Pase lo que pase, siempre cuentas conmigo.", "Que esta Navidad nos una más,", "y que Dios te bendiga hoy y siempre."];
+var MSG_HERMANA = ["Gracias por ser mi compañera de vida,", "por las risas y los recuerdos juntos.", "Pase lo que pase, siempre cuentas conmigo.", "Que esta Navidad nos una más,", "y que Dios te bendiga hoy y siempre."];
+var MSG_HIJO = ["Eres la mayor alegría de mi vida.", "Tu sonrisa ilumina mis días", "y me da fuerzas para seguir.", "Que esta Navidad cumpla todos tus sueños.", "Te quiero y eres mi mayor orgullo."];
+var MSG_ABUELO = ["Gracias por tu cariño, tus consejos", "y por todo lo que nos has dado.", "Eres un tesoro para toda la familia.", "Que esta Navidad te llene de paz,", "salud y muchos abrazos."];
+var MSG_AMIGO = ["Gracias por tu amistad sincera,", "por estar en los buenos y malos momentos.", "Tenerte cerca es un regalo.", "Que esta Navidad te traiga alegría,", "y que sigamos compartiendo muchos años más."];
+var MSG_TIO = ["Gracias por tu cariño, tus consejos", "y por estar siempre a mi lado.", "Eres muy especial para toda la familia.", "Que esta Navidad te llene de paz,", "salud y mucha alegría."];
+
+var MSG_NIETO = ["Eres la alegría de mi vida", "y el mejor regalo que Dios me dio.", "Verte crecer llena mi corazón.", "Que esta Navidad cumpla tus sueños,", "te quiero con todo mi corazón."];
+var MSG_SOBRINO = ["Gracias por llenar de alegría", "nuestra familia con tu cariño.", "Siempre tendrás en mí a alguien", "que te quiere y te apoya.", "Que esta Navidad cumpla tus sueños."];
+var MSG_SUEGRO = ["Gracias por su cariño y por recibirme", "como parte de su familia.", "Es un honor compartir esta Navidad", "con usted. Que Dios le dé salud,", "paz y mucha felicidad."];
+var MSG_YERNO = ["Gracias por tu cariño y por hacer", "feliz a nuestra familia.", "Eres parte de nuestro corazón.", "Que esta Navidad te llene de paz,", "salud y muchas alegrías."];
+var MSG_CUNADO = ["Gracias por tu cariño y tu amistad,", "por estar en los buenos momentos.", "Eres parte importante de la familia.", "Que esta Navidad te llene de paz,", "salud y mucha alegría."];
+var MSG_PADRINO = ["Gracias por sus consejos y su cariño,", "y por guiarme con tanto amor.", "Es una bendición tenerle en mi vida.", "Que esta Navidad le llene de paz,", "salud y muchas bendiciones."];
+var MSG_AHIJADO = ["Eres un regalo muy especial", "en mi vida y en mi corazón.", "Me llena de orgullo verte crecer.", "Que esta Navidad cumpla tus sueños,", "y que Dios te bendiga siempre."];
+var MSG_COMPADRE = ["Gracias por tu amistad sincera", "y por ser parte de nuestra familia.", "Compartir la vida contigo es un regalo.", "Que esta Navidad te llene de paz,", "salud y alegría para los tuyos."];
+var MSG_ESPOSO = ["Gracias por caminar a mi lado,", "por tu amor, tu paciencia y tu apoyo.", "Eres el amor de mi vida", "y mi mejor compañía.", "Feliz Navidad, te amo."];
+var MSG_NOVIO = ["Que esta Navidad llegue a ti", "envuelta en todo mi cariño.", "Contigo todo es más bonito", "y eres mi mejor regalo.", "Te quiero mucho, feliz Navidad."];
+var MSG_JEFE = ["Gracias por su guía, su confianza", "y por el apoyo que nos brinda.", "Es un gusto trabajar a su lado.", "Que esta Navidad le llene de paz,", "salud y éxitos en el nuevo año."];
+var MSG_COMPANERO = ["Gracias por tu compañerismo,", "por tu apoyo y las risas compartidas.", "Es un gusto trabajar contigo.", "Que esta Navidad te llene de paz,", "salud y muchos éxitos en el nuevo año."];
+var MSG_VECINO = ["Gracias por tu amabilidad", "y por tu buena vibra.", "Es una suerte tenerte cerca.", "Que esta Navidad llene tu hogar", "de paz, salud y mucha alegría."];
+var MSG_LIBRE = ["Que esta Navidad te abrace", "con todo el cariño que mereces.", "Eres muy especial para mí", "y estás siempre en mi corazón.", "Que Dios te bendiga hoy y siempre."];
+
+var RELACIONES = {
+    1:  { titulo: "CON TODO MI AMOR PARA", mensaje: ["Que esta Navidad llegue a ti", "envuelta en todo el amor", "que guardo en mi corazón.", "Eres mi mejor regalo y quiero", "pasar todas mis navidades contigo."],
+          cierre: { H: "CON TODO MI AMOR:", M: "CON TODO MI AMOR:" } },
+    2:  { titulo: "CON CARIÑO PARA MI MADRE", mensaje: ["Mamá, gracias por tu amor,", "por tus cuidados y tu ternura.", "Eres el corazón de nuestra familia", "y mi mayor bendición.", "Que esta Navidad te abrace con mucha paz."],
+          cierre: { H: "CON CARIÑO, TU HIJO:", M: "CON CARIÑO, TU HIJA:" } },
+    3:  { titulo: "CON CARIÑO PARA MI PADRE", mensaje: ["Papá, gracias por ser mi ejemplo,", "mi fuerza y mi apoyo.", "Todo lo que soy lo aprendí de ti.", "Que esta Navidad te llene de salud,", "alegría y mucho amor de los tuyos."],
+          cierre: { H: "CON CARIÑO, TU HIJO:", M: "CON CARIÑO, TU HIJA:" } },
+    4:  { titulo: "CON CARIÑO PARA MI HERMANO", mensaje: MSG_HERMANO,
+          cierre: { H: "CON CARIÑO, TU HERMANO:", M: "CON CARIÑO, TU HERMANA:" } },
+    5:  { titulo: "CON CARIÑO PARA MI HERMANA", mensaje: MSG_HERMANA,
+          cierre: { H: "CON CARIÑO, TU HERMANO:", M: "CON CARIÑO, TU HERMANA:" } },
+    6:  { titulo: "CON TODO MI AMOR PARA MI HIJO", mensaje: MSG_HIJO,
+          cierre: { H: "CON TODO MI AMOR, TU PAPÁ:", M: "CON TODO MI AMOR, TU MAMÁ:" } },
+    7:  { titulo: "CON TODO MI AMOR PARA MI HIJA", mensaje: MSG_HIJO,
+          cierre: { H: "CON TODO MI AMOR, TU PAPÁ:", M: "CON TODO MI AMOR, TU MAMÁ:" } },
+    8:  { titulo: "CON CARIÑO PARA MI ABUELO", mensaje: MSG_ABUELO,
+          cierre: { H: "CON CARIÑO, TU NIETO:", M: "CON CARIÑO, TU NIETA:" } },
+    9:  { titulo: "CON CARIÑO PARA MI ABUELA", mensaje: MSG_ABUELO,
+          cierre: { H: "CON CARIÑO, TU NIETO:", M: "CON CARIÑO, TU NIETA:" } },
+    10: { titulo: "CON CARIÑO PARA MI AMIGO", mensaje: MSG_AMIGO,
+          cierre: { H: "CON CARIÑO, TU AMIGO:", M: "CON CARIÑO, TU AMIGA:" } },
+    11: { titulo: "CON CARIÑO PARA MI AMIGA", mensaje: MSG_AMIGO,
+          cierre: { H: "CON CARIÑO, TU AMIGO:", M: "CON CARIÑO, TU AMIGA:" } },
+    12: { titulo: "CON MUCHO AMOR Y AFECTO PARA", mensaje: ["Que esta Navidad llene tu hogar", "de paz, alegría y unión.", "Gracias por tu amistad y tu confianza.", "Que el nuevo año te traiga salud,", "éxitos y muchas bendiciones."],
+          cierre: { H: "SALUDOS AFECTUOSOS DE:", M: "SALUDOS AFECTUOSOS DE:" } },
+    13: { titulo: "CON CARIÑO PARA MI PRIMO", mensaje: ["Gracias por tu cariño y por todos", "los buenos momentos en familia.", "Eres más que un primo: eres un amigo.", "Que esta Navidad te llene de alegría,", "y que sigamos compartiendo muchos años más."],
+          cierre: { H: "CON CARIÑO, TU PRIMO:", M: "CON CARIÑO, TU PRIMA:" } },
+    14: { titulo: "CON CARIÑO PARA MI PRIMA", mensaje: ["Gracias por tu cariño y por todos", "los buenos momentos en familia.", "Eres más que una prima: eres una amiga.", "Que esta Navidad te llene de alegría,", "y que sigamos compartiendo muchos años más."],
+          cierre: { H: "CON CARIÑO, TU PRIMO:", M: "CON CARIÑO, TU PRIMA:" } },
+    15: { titulo: "CON CARIÑO PARA MI TÍO", mensaje: MSG_TIO,
+          cierre: { H: "CON CARIÑO, TU SOBRINO:", M: "CON CARIÑO, TU SOBRINA:" } },
+    16: { titulo: "CON CARIÑO PARA MI TÍA", mensaje: MSG_TIO,
+          cierre: { H: "CON CARIÑO, TU SOBRINO:", M: "CON CARIÑO, TU SOBRINA:" } },
+    // ---- v1.23: parentescos nuevos (17 a 42) y LIBRE (50) ----
+    17: { titulo: "CON TODO MI AMOR PARA MI NIETO", mensaje: MSG_NIETO,
+          cierre: { H: "CON TODO MI AMOR, TU ABUELO:", M: "CON TODO MI AMOR, TU ABUELA:" } },
+    18: { titulo: "CON TODO MI AMOR PARA MI NIETA", mensaje: MSG_NIETO,
+          cierre: { H: "CON TODO MI AMOR, TU ABUELO:", M: "CON TODO MI AMOR, TU ABUELA:" } },
+    19: { titulo: "CON CARIÑO PARA MI SOBRINO", mensaje: MSG_SOBRINO,
+          cierre: { H: "CON CARIÑO, TU TÍO:", M: "CON CARIÑO, TU TÍA:" } },
+    20: { titulo: "CON CARIÑO PARA MI SOBRINA", mensaje: MSG_SOBRINO,
+          cierre: { H: "CON CARIÑO, TU TÍO:", M: "CON CARIÑO, TU TÍA:" } },
+    21: { titulo: "CON RESPETO Y CARIÑO PARA MI SUEGRO", mensaje: MSG_SUEGRO,
+          cierre: { H: "CON RESPETO Y CARIÑO, SU YERNO:", M: "CON RESPETO Y CARIÑO, SU NUERA:" } },
+    22: { titulo: "CON RESPETO Y CARIÑO PARA MI SUEGRA", mensaje: MSG_SUEGRO,
+          cierre: { H: "CON RESPETO Y CARIÑO, SU YERNO:", M: "CON RESPETO Y CARIÑO, SU NUERA:" } },
+    23: { titulo: "CON CARIÑO PARA MI YERNO", mensaje: MSG_YERNO,
+          cierre: { H: "CON CARIÑO, TU SUEGRO:", M: "CON CARIÑO, TU SUEGRA:" } },
+    24: { titulo: "CON CARIÑO PARA MI NUERA", mensaje: MSG_YERNO,
+          cierre: { H: "CON CARIÑO, TU SUEGRO:", M: "CON CARIÑO, TU SUEGRA:" } },
+    25: { titulo: "CON CARIÑO PARA MI CUÑADO", mensaje: MSG_CUNADO,
+          cierre: { H: "CON CARIÑO, TU CUÑADO:", M: "CON CARIÑO, TU CUÑADA:" } },
+    26: { titulo: "CON CARIÑO PARA MI CUÑADA", mensaje: MSG_CUNADO,
+          cierre: { H: "CON CARIÑO, TU CUÑADO:", M: "CON CARIÑO, TU CUÑADA:" } },
+    27: { titulo: "CON RESPETO Y CARIÑO PARA MI PADRINO", mensaje: MSG_PADRINO,
+          cierre: { H: "CON RESPETO Y CARIÑO, SU AHIJADO:", M: "CON RESPETO Y CARIÑO, SU AHIJADA:" } },
+    28: { titulo: "CON RESPETO Y CARIÑO PARA MI MADRINA", mensaje: MSG_PADRINO,
+          cierre: { H: "CON RESPETO Y CARIÑO, SU AHIJADO:", M: "CON RESPETO Y CARIÑO, SU AHIJADA:" } },
+    29: { titulo: "CON CARIÑO PARA MI AHIJADO", mensaje: MSG_AHIJADO,
+          cierre: { H: "CON CARIÑO, TU PADRINO:", M: "CON CARIÑO, TU MADRINA:" } },
+    30: { titulo: "CON CARIÑO PARA MI AHIJADA", mensaje: MSG_AHIJADO,
+          cierre: { H: "CON CARIÑO, TU PADRINO:", M: "CON CARIÑO, TU MADRINA:" } },
+    31: { titulo: "CON CARIÑO PARA MI COMPADRE", mensaje: MSG_COMPADRE,
+          cierre: { H: "CON CARIÑO, TU COMPADRE:", M: "CON CARIÑO, TU COMADRE:" } },
+    32: { titulo: "CON CARIÑO PARA MI COMADRE", mensaje: MSG_COMPADRE,
+          cierre: { H: "CON CARIÑO, TU COMPADRE:", M: "CON CARIÑO, TU COMADRE:" } },
+    33: { titulo: "CON TODO MI AMOR PARA MI ESPOSO", mensaje: MSG_ESPOSO,
+          cierre: { H: "CON TODO MI AMOR:", M: "CON TODO MI AMOR:" } },
+    34: { titulo: "CON TODO MI AMOR PARA MI ESPOSA", mensaje: MSG_ESPOSO,
+          cierre: { H: "CON TODO MI AMOR:", M: "CON TODO MI AMOR:" } },
+    35: { titulo: "CON TODO MI AMOR PARA MI NOVIO", mensaje: MSG_NOVIO,
+          cierre: { H: "CON TODO MI AMOR:", M: "CON TODO MI AMOR:" } },
+    36: { titulo: "CON TODO MI AMOR PARA MI NOVIA", mensaje: MSG_NOVIO,
+          cierre: { H: "CON TODO MI AMOR:", M: "CON TODO MI AMOR:" } },
+    37: { titulo: "CON RESPETO Y GRATITUD PARA MI JEFE", mensaje: MSG_JEFE,
+          cierre: { H: "CON RESPETO Y GRATITUD:", M: "CON RESPETO Y GRATITUD:" } },
+    38: { titulo: "CON RESPETO Y GRATITUD PARA MI JEFA", mensaje: MSG_JEFE,
+          cierre: { H: "CON RESPETO Y GRATITUD:", M: "CON RESPETO Y GRATITUD:" } },
+    39: { titulo: "CON CARIÑO PARA MI COMPAÑERO", mensaje: MSG_COMPANERO,
+          cierre: { H: "CON CARIÑO, TU COMPAÑERO:", M: "CON CARIÑO, TU COMPAÑERA:" } },
+    40: { titulo: "CON CARIÑO PARA MI COMPAÑERA", mensaje: MSG_COMPANERO,
+          cierre: { H: "CON CARIÑO, TU COMPAÑERO:", M: "CON CARIÑO, TU COMPAÑERA:" } },
+    41: { titulo: "CON APRECIO PARA MI VECINO", mensaje: MSG_VECINO,
+          cierre: { H: "CON APRECIO, TU VECINO:", M: "CON APRECIO, TU VECINA:" } },
+    42: { titulo: "CON APRECIO PARA MI VECINA", mensaje: MSG_VECINO,
+          cierre: { H: "CON APRECIO, TU VECINO:", M: "CON APRECIO, TU VECINA:" } },
+    50: { titulo: "CON MUCHO CARIÑO PARA", mensaje: MSG_LIBRE,
+          cierre: { H: "CON MUCHO CARIÑO:", M: "CON MUCHO CARIÑO:" } }
+};
+var REL_LIBRE = 50;       // el cliente escribe como llama a esa persona (titulo = frase + texto)
+var MAX_LIBRE = 60;       // largo maximo del texto libre
+var REL_GENERICA = 12;   // mensaje que se usa si el link es antiguo (sin relacion)
+
+/* ============================================================
+   VALIDACION DEL LINK
+   ============================================================ */
+
+// Convierte un texto en un codigo corto (la "firma"). Mismo texto = mismo codigo.
+// Si cambias una letra del link, el codigo cambia y la tarjeta lo rechaza.
+function firma(txt) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0, ch; i < txt.length; i++) {
+        ch = txt.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+// Lee el link (?d=...), lo decodifica y comprueba la firma.
+// Devuelve {para, de, rel, sexo} si el link es bueno, o null si no lo es.
+function leerDatos() {
+    try {
+        var d = new URLSearchParams(window.location.search).get('d');
+        if (!d) return null;                              // no hay datos en el link
+        d = d.replace(/ /g, '+');                         // el "+" a veces llega como espacio
+        var texto = decodeURIComponent(escape(atob(d)));  // decodifica respetando tildes y enie
+        var partes = texto.split('|');
+        // Formato LIBRE (v1.23): PARA|DE|50|SEXO|TEXTO|firma
+        if (partes.length === 6) {
+            var p6 = partes[0], d6 = partes[1], sx6 = partes[3], tx6 = partes[4], sig6 = partes[5];
+            if (!p6 || !d6 || !tx6 || tx6.length > MAX_LIBRE) return null;
+            if (partes[2] !== String(REL_LIBRE)) return null;
+            if (sx6 !== 'H' && sx6 !== 'M') return null;
+            if (firma(p6 + '|' + d6 + '|' + REL_LIBRE + '|' + sx6 + '|' + tx6 + '|' + CLAVE) !== sig6) return null;
+            return { para: p6, de: d6, rel: REL_LIBRE, sexo: sx6, texto: tx6 };
+        }
+        // Formato RELACION: PARA|DE|RELACION|SEXO|firma
+        if (partes.length === 5) {
+            var p5 = partes[0], d5 = partes[1], rel = parseInt(partes[2], 10), sexo = partes[3], sig5 = partes[4];
+            if (!p5 || !d5) return null;                                   // nombres vacios
+            if (!RELACIONES[rel] || String(rel) !== partes[2] || rel === REL_LIBRE) return null; // relacion que no existe
+            if (sexo !== 'H' && sexo !== 'M') return null;
+            if (firma(p5 + '|' + d5 + '|' + rel + '|' + sexo + '|' + CLAVE) !== sig5) return null;   // firma falsa
+            return { para: p5, de: d5, rel: rel, sexo: sexo };
+        }
+        // Formato antiguo: PARA|DE|firma (mensaje generico)
+        if (partes.length !== 3) return null;
+        var para = partes[0], de = partes[1], sig = partes[2];
+        if (!para || !de) return null;
+        if (firma(para + '|' + de + '|' + CLAVE) !== sig) return null;
+        return { para: para, de: de, rel: REL_GENERICA, sexo: 'H' };
+    } catch (e) {
+        return null;                                      // cualquier error = link no valido
+    }
+}
+
+// Muestra la pantalla de "link no valido" y oculta lo demas.
+function mostrarInvalido() {
+    document.getElementById('portada').style.display = 'none';
+    document.getElementById('tarjeta').style.display = 'none';
+    document.getElementById('invalido').style.display = 'flex';
+}
+
+/* ============================================================
+   NIEVE
+   ============================================================ */
+
+// Crea UN copo de nieve dentro del contenedor indicado (idContenedor) con el simbolo indicado.
+function copo(idContenedor, simbolo) {
+    var cont = document.getElementById(idContenedor);
+    if (!cont) return;
+    var s = document.createElement('div');
+    s.classList.add('snowflake');
+    s.innerHTML = simbolo;
+    s.style.left = Math.random() * 100 + '%';                    // posicion horizontal al azar
+    s.style.animationDuration = (Math.random() * 3 + 2) + 's';   // cae en 2 a 5 segundos
+    s.style.opacity = Math.random() * 0.6 + 0.4;                 // brillo al azar
+    s.style.fontSize = (Math.random() * 10 + 15) + 'px';         // tamano al azar
+    cont.appendChild(s);
+    setTimeout(function () { s.remove(); }, 5000);               // se borra a los 5 segundos
+}
+
+/* ============================================================
+   MUSICA (tres canciones en ronda: 1,2,3,1,2,3...)
+   ============================================================ */
+
+var canciones = [
+    document.getElementById('musica1'),   // ajb.mp3
+    document.getElementById('musica2'),   // abn.mp3
+    document.getElementById('musica3')    // avc.mp3
+];
+var turno = 0;           // cuenta cuantas veces ha sonado una cancion; decide cual toca
+var enLocal = (location.protocol === 'file:');   // true = el archivo esta abierto desde tu disco
+var ctxAudio = null;     // contexto de audio (solo se crea en linea)
+var ganancia = null;     // el amplificador (solo en linea)
+
+// Conecta las tres canciones al amplificador. Se hace UNA sola vez, en el primer toque del usuario.
+// En local NO se hace: el navegador dejaria el sonido en silencio (regla de seguridad de file://).
+function prepararAmplificador() {
+    if (ctxAudio || enLocal || AMPLIFICACION_ONLINE === 1) return;
+    try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ctxAudio = new AC();
+        ganancia = ctxAudio.createGain();
+        ganancia.gain.value = AMPLIFICACION_ONLINE;
+        var comp = ctxAudio.createDynamicsCompressor();   // evita que distorsione
+        for (var i = 0; i < canciones.length; i++) {
+            ctxAudio.createMediaElementSource(canciones[i]).connect(ganancia);
+        }
+        ganancia.connect(comp);
+        comp.connect(ctxAudio.destination);
+        if (ctxAudio.state === 'suspended') ctxAudio.resume();
+    } catch (e) {
+        console.log('Sin amplificacion:', e);
+    }
+}
+
+// Detiene la cancion que suena y pone la SIGUIENTE de la ronda, desde el principio,
+// con su nivel y su velocidad. Se llama en cada cambio de pantalla.
+function sonar() {
+    prepararAmplificador();
+    var i = turno % canciones.length;    // 0, 1, 2, 0, 1, 2...
+    turno++;
+
+    for (var k = 0; k < canciones.length; k++) {   // detiene todas
+        canciones[k].pause();
+        canciones[k].currentTime = 0;
+    }
+
+    var activo = canciones[i];
+    activo.volume = NIVELES[i];
+    activo.preservesPitch = true;        // al cambiar la velocidad, el tono no cambia
+    activo.playbackRate = VELOCIDADES[i];
+    if (ctxAudio && ctxAudio.state === 'suspended') ctxAudio.resume();
+    activo.play().catch(function (error) {
+        console.log('Audio bloqueado:', error);
+    });
+}
+
+/* ============================================================
+   INICIO: se ejecuta al cargar la pagina
+   ============================================================ */
+
+// datos = los nombres del link. Si el archivo esta abierto desde tu disco (file:)
+// y no hay link, usa Rosario y Freddy para que puedas probar.
+function datosPrueba() {   // solo en local: ?rel=2&s=M para probar otras relaciones
+    var q = new URLSearchParams(location.search);
+    var rel = parseInt(q.get('rel'), 10);
+    if (!RELACIONES[rel]) rel = 2;
+    return { para: 'Rosario', de: 'Freddy', rel: rel, sexo: (q.get('s') === 'M') ? 'M' : 'H', texto: q.get('t') || 'mi princesa' };
+}
+
+// Escribe el titulo, las 5 lineas del mensaje y el cierre segun la relacion y el sexo de quien envia.
+function aplicarMensaje(d) {
+    var r = RELACIONES[d.rel] || RELACIONES[REL_GENERICA];
+    var sp = '\u00a0\u00a0';
+    var tit = r.titulo + ((d.rel === REL_LIBRE && d.texto) ? ' ' + d.texto.toUpperCase() : '');
+    document.getElementById('titulo-tarjeta').textContent = '🎅' + sp + tit + sp + '🎅';
+    var adornos = [['🎄', ''], ['', '🎅'], ['🔔', ''], ['', '🔮'], ['🎁', '']];   // mismo estilo de siempre
+    var cont = document.getElementById('mensaje-tarjeta');
+    cont.innerHTML = '';
+    for (var i = 0; i < r.mensaje.length; i++) {
+        var p = document.createElement('p');
+        p.style.cssText = 'text-shadow: silver 1px 1px 3px; color: rgb(248, 9, 128);';
+        var ad = adornos[i % adornos.length];
+        p.textContent = (ad[0] ? ad[0] + sp : '') + r.mensaje[i] + (ad[1] ? sp + ad[1] : '');
+        cont.appendChild(p);
+    }
+    document.getElementById('cierre-tarjeta').textContent = '🎄' + sp + r.cierre[d.sexo] + sp + '🎄';
+}
+
+var datos = leerDatos() || (location.protocol === 'file:' ? datosPrueba() : null);
+var abierta = false;                     // true cuando la tarjeta ya se abrio
+var snowInterval, snowIntervalTarjeta;   // temporizadores de la nieve
+
+if (datos) {
+    // Link bueno: escribe los nombres, activa la nieve de la portada y el contador
+    document.getElementById('username').textContent = datos.para.toUpperCase();
+    document.getElementById('usernameb').textContent = datos.de.toUpperCase();
+    aplicarMensaje(datos);
+    document.getElementById('para-portada').textContent = 'para ' + datos.para;   // portada: "para Lucia" (sin el remitente)
+    document.getElementById('para-portada2').textContent = 'para ' + datos.para;  // portada2 (la de vuelta)
+
+    snowInterval = setInterval(function () { copo('snow', '❅'); }, 140);   // un copo cada 140 ms
+
+    // CONTADOR REGRESIVO hasta Navidad
+    var countDownDate = new Date(FECHA_NAVIDAD).getTime();
+    var x = setInterval(function () {
+        var distance = countDownDate - new Date().getTime();
+        var el = document.getElementById('demo');
+        if (distance < 0) {
+            clearInterval(x);
+            el.innerHTML = '🎄 ¡FELIZ NAVIDAD! 🎄';
+            return;
+        }
+        var days = Math.floor(distance / (1000 * 60 * 60 * 24));
+        var hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        var minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+        var seconds = Math.floor((distance % (1000 * 60)) / 1000);
+        el.innerHTML = days + "<font color='Amaranth'> día,</font> " + hours + "<font color='Citrine'> h,</font> " + minutes + "<font color='Amaranth'> min,</font><br> " + seconds + "<font color='Citrine'> seg antes</font>";
+    }, 1000);
+} else {
+    mostrarInvalido();   // link malo: pantalla de "no valido"
+}
+
+/* ============================================================
+   ENTRAR A LA TARJETA  /  VOLVER A LA PORTADA   (el bucle)
+   Portada -> (clic) -> Tarjeta -> (boton Volver) -> Portada -> (clic) -> Tarjeta ...
+   Todas las veces que quiera. Cada cambio cambia tambien la musica y la nieve.
+   v2.05: desde la segunda vez, el bucle es Tarjeta <-> #portada2 (cuarta pantalla); la primera portada solo se ve al inicio.
+   ============================================================ */
+function abrirTarjeta() {
+    if (!datos || abierta) return;       // sin datos validos, o ya abierta: no hace nada
+    abierta = true;
+    document.getElementById('portada').style.display = 'none';
+    document.getElementById('portada2').style.display = 'none';
+    document.getElementById('tarjeta').style.display = 'block';
+    window.scrollTo(0, 0);               // la tarjeta empieza siempre desde arriba
+    clearInterval(snowInterval);         // apaga la nieve de la portada
+    clearInterval(snowIntervalTarjeta);
+    snowIntervalTarjeta = setInterval(function () { copo('snow-tarjeta', '❄'); }, 200);   // prende la de la tarjeta
+    sonar();                             // suena la siguiente cancion de la ronda
+}
+
+function volverPortada() {
+    if (!datos || !abierta) return;      // solo tiene sentido si la tarjeta esta abierta
+    abierta = false;                     // asi se puede volver a entrar
+    var portada = document.getElementById('portada2');   // v2.05: la vuelta usa la cuarta pantalla (#portada2), no la primera
+    portada.style.display = 'flex';
+    portada.scrollTop = 0;
+    // la portada de vuelta lleva de fondo a Papa Noel (queda fijo en todas las vueltas); su propaganda y precios ya estan en el HTML de #portada2
+    portada.style.setProperty('--fondo-vuelta', 'url(' + FONDO_VUELTA + ')');
+    document.getElementById('tarjeta').style.display = 'none';
+    clearInterval(snowIntervalTarjeta);  // apaga la nieve de la tarjeta
+    clearInterval(snowInterval);
+    snowInterval = setInterval(function () { copo('snow2', '❅'); }, 140);   // prende la de la portada de vuelta
+    sonar();                             // suena la siguiente cancion de la ronda
+}
+
+// La tecla Enter tambien abre la tarjeta (si esta en la portada)
+document.addEventListener('keypress', function (e) {
+    if (e.key === 'Enter') abrirTarjeta();
+});
+</script>
+
+
+
+
+
+</body>
+</html>
