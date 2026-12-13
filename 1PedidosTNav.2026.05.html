@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎄 Pide tu tarjeta de Navidad</title>
+<!--
+  PAGINA DE PEDIDOS (publica; va en GitHub, en la misma carpeta que la tarjeta)
+  - El cliente llena sus datos, ve el total y envia el pedido por WhatsApp (el mensaje sale armado).
+  - NO genera links: eso lo haces tu en el generador, despues de ver el Yape.
+  - No guarda nada: todo viaja por el WhatsApp. No necesita imagenes ni la carpeta Recursos.
+  - v3: nombre + Hombre/Mujer en una linea; el parentesco se elige en un panel de dos columnas (Masculino/Femenino)
+    con la opcion LIBRE arriba (el cliente escribe como llama a esa persona).
+  - Para cambiar numero, Yape, grupos de parentescos o precios: bloque CONFIGURACION del script
+    (los precios tambien estan en la tabla de la portada de la tarjeta: mantenerlos iguales).
+  - El texto del pedido (funcion armarPedido) tiene el formato que lee el generador: NO CAMBIARLO.
+  - Los nombres de los parentescos deben existir en el generador (RELS) y en la tarjeta (RELACIONES).
+-->
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; padding: 14px; font-family: 'Times New Roman', serif;
+ background: linear-gradient(rgba(0,20,10,0.75), rgba(0,20,10,0.75)), #062616 url('santa5.webp') center / cover no-repeat fixed;
+ min-height: 100vh; color: #fff; }
+.wrap { max-width: 560px; margin: 0 auto; }
+h1 { text-align: center; font-size: 27px; color: #ffd84a; margin: 8px 0 4px; }
+.sub { text-align: center; color: #cfe8d6; margin: 0 0 14px; font-size: 17px; }
+.caja { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.caja h2 { margin: 0 0 8px; font-size: 19px; color: #ffd84a; }
+.lbl { font-weight: bold; font-size: 16px; margin: 12px 0 6px; }
+input[type=text], select, textarea { width: 100%; padding: 11px 10px; border: 2px solid #3d6b50; border-radius: 10px; font-size: 16px; font-family: inherit; background: #fff; color: #222; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: #ffd84a; }
+.datos { display: flex; gap: 8px; align-items: stretch; }
+.datos input[type=text] { flex: 1; min-width: 110px; }
+.radios { display: flex; gap: 6px; }
+.radios label { cursor: pointer; }
+.radios input { position: absolute; opacity: 0; pointer-events: none; }
+.radios span { display: flex; align-items: center; height: 100%; padding: 0 9px; background: #fff; color: #222; border: 2px solid #3d6b50; border-radius: 10px; text-align: center; font-weight: bold; font-size: 14px; white-space: nowrap; }
+.radios input:checked + span { border-color: #c41e3a; background: #ffe9ed; color: #c41e3a; }
+.radios input:focus-visible + span { outline: 2px solid #ffd84a; }
+
+.cab { display: flex; gap: 6px; font-size: 14px; color: #cfe8d6; margin: 0 0 4px; padding: 0px; }
+.cab span:first-child { flex: 1; margin-left: 32px; }
+.cab span:last-child { width: 27%; margin-right: 27px; }
+
+.fila { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.fila .num { width: 18px; text-align: center; color: #ffd84a; font-weight: bold; font-size: 16px; }
+.fila .para { flex: 1; min-width: 0; resize: none; height: 52px; padding: 6px 10px; font-size: 15px; line-height: 1.15; }
+#tarjetas { max-height: 46vh; overflow-y: auto; padding-right: 2px; }
+
+.relbtn { width: 27%;  height: 52px; flex: none; padding: 11px 6px; border: 2px solid #3d6b50; border-radius: 10px; background: #fff; color: #777; font-family: inherit; font-size: 16px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.relbtn.ok { background: #25a85a; border-color: #1e8f4b; color: #fff; font-weight: bold; }
+
+/* ---- Panel para elegir el parentesco ---- */
+body.abierto { overflow: hidden; }
+.ov { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 50; display: none; align-items: flex-end; justify-content: center; }
+.ov.ver { display: flex; }
+.hoja { background: #f6f6f8; color: #222; width: 100%; max-width: 560px; max-height: 88vh; border-radius: 18px 18px 0 0; display: flex; flex-direction: column; overflow: hidden; }
+.hoja .cab2 { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; font-weight: bold; font-size: 18px; background: #fff; border-bottom: 1px solid #ddd; }
+.hoja .cerrar { background: none; border: none; font-size: 22px; line-height: 1; cursor: pointer; color: #666; padding: 2px 8px; }
+.cols { display: flex; background: #eceef1; font-size: 14px; color: #555; border-bottom: 1px solid #ddd; }
+.cols span { flex: 1; padding: 6px 14px; }
+.lista { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 12px 18px; }
+.gt { position: sticky; top: 0; background: #f6f6f8; font-size: 13px; color: #667; font-weight: bold; padding: 10px 2px 6px; z-index: 1; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.op { padding: 11px 6px; border: 1px solid #c9ccd1; border-radius: 12px; background: #fff; font-size: 16px; font-family: inherit; cursor: pointer; color: #222; }
+.op.sel { background: #25a85a; border-color: #1e8f4b; color: #fff; font-weight: bold; }
+.op.ancho { grid-column: 1 / -1; }
+.op.libre { border: 2px dashed #c41e3a; color: #c41e3a; font-weight: bold; background: #fff7f8; margin-top: 8px; }
+.libre-caja { display: none; padding: 10px 2px 4px; }
+.libre-caja .ej { font-size: 14px; color: #555; margin: 0 0 8px; }
+.libre-caja input { width: 100%; padding: 12px; border: 2px solid #c41e3a; border-radius: 10px; font-size: 17px; font-family: inherit; color: #222; }
+.libre-caja .acc { display: flex; gap: 8px; margin-top: 8px; }
+.libre-caja .acc button { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; font-family: inherit; cursor: pointer; }
+.libre-caja .listo { background: #25a85a; color: #fff; }
+.libre-caja .volver { background: #e3e5e8; color: #333; }
+.quitar { width: 32px; height: 32px; flex: none; background: none; border: 1px solid #ff9aa8; color: #ff9aa8; border-radius: 8px; cursor: pointer; font-size: 15px; line-height: 1; }
+.btn { display: block; width: 100%; padding: 14px; border: none; border-radius: 30px; font-size: 18px; font-weight: bold; font-family: inherit; cursor: pointer; }
+.btn.agregar { background: transparent; border: 2px dashed #ffd84a; color: #ffd84a; margin-top: 4px; }
+.hint { text-align: center; color: #ffd84a; font-size: 16px; margin: 2px 0 10px; min-height: 0; }
+.info { font-size: 15px; color: #cfe8d6; line-height: 1.5; margin: 0 0 10px; text-align: center; }
+.precios { font-size: 14px; color: #cfe8d6; text-align: center; margin: 6px 0; }
+.marca { text-align: center; margin: 14px 0 6px; color: #ffd84a; }
+.marca b { font-size: 20px; letter-spacing: 2px; }
+.marca span { font-size: 15px; color: #cfe8d6; }
+
+.err { margin: 8px 0; font-size: 15px; display: none; }
+.err .tit { color: #ff4b5b; font-weight: normal; font-size: 17px; margin: 0 0 6px; padding-left: 24px; }
+
+.err .lista { background: #fdeeee; color: #8a1226; border-radius: 10px; padding: 10px 12px; }
+
+.respaldo { display: none; text-align: center; margin: 10px 0; color: #ffd84a; font-size: 16px; text-decoration: none; }
+.barra { background: #062616; border: 2px solid #ffd84a; border-radius: 14px; padding: 10px 14px; margin: 0 0 12px; }
+.barra .in { max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+.barra .tot { flex: 1; line-height: 1.1; }
+.barra .cant { font-size: 14px; color: #cfe8d6; }
+.barra .monto { font-size: 30px; font-weight: bold; color: #ffd84a; }
+.btn.copiar { display: none; background: transparent; border: 2px solid #cfe8d6; color: #cfe8d6; font-size: 16px; padding: 12px; margin: 6px 0 10px; }
+.ayuda { display: none; text-align: center; color: #ffd84a; font-size: 15px; line-height: 1.4; margin: 6px 0; }
+.btn.enviar { width: auto; flex: none; background: #25D366; color: #fff; font-size: 18px; padding: 15px 20px; }
+</style>
+</head>
+
+<body>
+<div class="wrap">
+    <h1>🎁 Pide tus tarjetas de Navidad PERSONALIZADAS</h1>
+    <p class="sub">Llena tus datos y envía tu pedido por WhatsApp.</p>
+
+    <div class="caja">
+        <h2>A. Tus datos</h2>
+        <div class="cab" style="margin-top:0">Llena tu nombre y tu género. (máx: 25 letras)</div>
+        <div class="datos">
+            <input type="text" id="de" placeholder="Tu nombre" autocomplete="off" aria-label="Tu nombre">
+            <div class="radios">
+                <label><input type="radio" name="soy" value="Hombre"><span>👨 Hombre</span></label>
+                <label><input type="radio" name="soy" value="Mujer"><span>👩 Mujer</span></label>
+            </div>
+        </div>
+    </div>
+
+    <div class="caja">
+        <h2>B. Datos para tus tarjetas</h2>
+        <div class="cab"><span>Quien recibe la Tarjeta: Nombre, nombre de</span><span>Parentesco. Es mi.... </span></div>
+        <div class="cab"><span>cariño o especial, apodo. (máx: 40 letras)</span><span>(Click para Elegir)</span></div>		
+        <div id="tarjetas"></div>
+        <button class="btn agregar" type="button" onclick="agregar()">➕ Agregar otra tarjeta</button>
+    </div>
+	<p class="info">✅ Antes de enviar, revisa que los nombres y parentescos de tus tarjetas estén bien.</p>
+	<!-- Barra fija abajo: siempre visible, con el total y el boton de enviar -->
+	<div class="barra"><div class="in">
+		<div class="tot"><div class="cant" id="cantidad">1 tarjeta</div><div class="monto" id="monto">S/ 3.00</div></div>
+		<button class="btn enviar" type="button" onclick="enviar()">📱 Enviar pedido</button>
+	</div></div>
+	<div class="err" id="err"></div>
+	
+    <div class="hint" id="hint"></div>
+    <p class="info">Después de enviar tu pedido, espera nuestra respuesta de validacion en el mismo WhatsApp del pedido, luego yapea el monto total acordado al <b id="yape"></b> y manda la captura de tu yape, al mismo WhatsApp del pedido. Cuando verifiquemos el pago, te enviamos los links de tus tarjetas para que las reenvíes a tus parientes y amistades.</p>
+    
+    <p class="respaldo" id="respaldo" href="#">¿No se abrió WhatsApp? Toca aquí y copia tu pedido.<br>después envíalo manualmente al +51 984 482 250</p>
+    <button class="btn copiar" id="btnCopiar" type="button" onclick="copiar()">📋 Copiar pedido</button>
+    <p class="ayuda" id="ayudaPC">💻 Desde computadora: Debe estar cerrado el WhatsApp Web antes del pedido. Al realizar su pedido debe elige «Continuar en WhatsApp Web» o «Abrir aplicación». Si no se abre, toca <b>Copiar pedido</b> y pégalo (Ctrl+V) en el chat con +51 984 482 250.</p>
+    <p class="precios">1 tarjeta S/ 3 · 2 tarjetas S/ 5 · 3 a más: S/ 2 c/u · 6 a más: S/ 1.5 c/u</p>
+	<p class="marca"><b>ATLANTA EDITORES</b><br><span>Tarjetas navideñas personalizadas<br>© 2026 Atlanta Editores · Perú. Todos los derechos reservados.</span></p>
+
+</div>
+
+<!-- Panel para elegir el parentesco (lo llena el script con los grupos de abajo) -->
+<div class="ov" id="ov" onclick="if(event.target===this)cerrarPanel()">
+  <div class="hoja" role="dialog" aria-modal="true" aria-label="Elige quién es para ti">
+    <div class="cab2"><span>¿Quién es para ti?</span><button type="button" class="cerrar" onclick="cerrarPanel()" aria-label="Cerrar">✕</button></div>
+    <div class="cols"><span>Masculino</span><span>Femenino</span></div>
+    <div class="lista" id="lista"></div>
+  </div>
+</div>
+
+<script>
+/* ===== CONFIGURACION ===== */
+var WHATSAPP = "51984482250";
+var YAPE = "970 020 240";
+
+// Parentescos del panel. Cada par = [masculino, femenino]. El generador entiende estos NOMBRES.
+// Para agregar uno: aqui, en el generador (RELS) y en la tarjeta (RELACIONES). Los grupos se pueden reordenar libremente.
+var GRUPOS = [
+    { t: 'Familia', pares: [['Abuelo', 'Abuela'], ['Padre', 'Madre'], ['Tío', 'Tía'], ['Hermano', 'Hermana'], ['Primo', 'Prima'], ['Hijo', 'Hija'], ['Sobrino', 'Sobrina'], ['Nieto', 'Nieta']] },
+    { t: 'Familia política y padrinos', pares: [['Suegro', 'Suegra'], ['Padrino', 'Madrina'], ['Compadre', 'Comadre'], ['Cuñado', 'Cuñada'], ['Yerno', 'Nuera'], ['Ahijado', 'Ahijada']] },
+    { t: 'Relación sentimental', pares: [['Esposo', 'Esposa'], ['Novio', 'Novia'], ['Enamorado', 'Enamorada'], ['Pareja']] },
+    { t: 'Amistad y trabajo', pares: [['Jefe', 'Jefa'], ['Compañero', 'Compañera'], ['Amigo', 'Amiga'], ['Vecino', 'Vecina']] }
+];
+var OTRA = 'Otra persona';     // fila de ancho completo al final
+var MAX_LIBRE = 40;            // letras maximas del texto libre
+
+// Precio total segun la cantidad (misma tabla que la portada de la tarjeta)
+function total(n) {
+    if (n <= 0) return 0;
+    if (n === 1) return 3;
+    if (n === 2) return 5;
+    if (n < 6) return n * 2;      // 3 a 5 tarjetas: S/ 2 cada una
+    return n * 1.5;               // 6 o mas: S/ 1.5 cada una
+}
+
+function limpiar(s) { return (s || '').replace(/[|\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+// Mensaje de ayuda segun la cantidad (se calcula con los precios reales; no inventa nada)
+function pista(n) {
+    var t = total(n), t1 = total(n + 1);
+    if (t1 < t) return '🎁 ¡Con una tarjeta más pagas menos! ' + (n + 1) + ' tarjetas = S/ ' + t1.toFixed(2);
+    var extra = t1 - t;
+    if (n >= 2 && extra <= 1.5) return '🎁 La siguiente tarjeta te sale solo S/ ' + extra.toFixed(2).replace(/\.00$/, '') + ' más';
+    return '';
+}
+
+/* ===== TARJETAS (filas) ===== */
+function agregar(enfocar) {
+    var cont = document.getElementById('tarjetas');
+    var fila = document.createElement('div');
+    fila.className = 'fila tarjeta';
+    fila.dataset.rel = '';
+    fila.dataset.libre = '';
+    fila.innerHTML =
+        '<span class="num"></span>' +
+        '<textarea class="para" rows="2" maxlength="30" placeholder="Ej: Maria, Pepelucho, Armandito: el Pequeño Superman, Mi mejor amigo Javicho..." autocomplete="off" aria-label="Nombre de quien recibe"></textarea>' +
+        '<button type="button" class="relbtn" onclick="abrirPanel(this)" aria-label="Quien es para ti">Es mi...</button>' +
+        '<button type="button" class="quitar" onclick="quitar(this)" aria-label="Quitar esta tarjeta">✕</button>';
+    cont.appendChild(fila);
+    var para = fila.querySelector('.para');
+    // Enter en el nombre: pasa a la siguiente fila, o agrega una nueva si es la ultima
+    para.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var sig = fila.nextElementSibling;
+        if (sig) sig.querySelector('.para').focus();
+        else if (limpiar(para.value)) agregar();
+    });
+    renumerar();
+    if (enfocar !== false) {
+        para.focus();
+        fila.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
+function quitar(btn) {
+    var cont = document.getElementById('tarjetas');
+    if (cont.children.length <= 1) return;
+    btn.closest('.tarjeta').remove();
+    renumerar();
+}
+
+function renumerar() {
+    var ts = document.querySelectorAll('.tarjeta');
+    for (var i = 0; i < ts.length; i++) {
+        ts[i].querySelector('.num').textContent = i + 1;
+        ts[i].querySelector('.quitar').style.visibility = ts.length > 1 ? 'visible' : 'hidden';
+    }
+    actualizarTotal();
+}
+
+function actualizarTotal() {
+    var n = document.querySelectorAll('.tarjeta').length;
+    var t = total(n);
+    var porUna = (n >= 3) ? ' · S/ ' + (t / n).toFixed(2).replace(/\.00$/, '.0') + ' c/u' : '';
+    document.getElementById('cantidad').textContent = n + (n === 1 ? ' tarjeta' : ' tarjetas') + porUna;
+    document.getElementById('monto').textContent = 'S/ ' + t.toFixed(2);
+    document.getElementById('hint').textContent = pista(n);
+}
+
+/* ===== PEDIDO ===== */
+// Arma el texto del pedido. El generador lee las lineas "PARA: ... | DE: ... | ES MI: ... | SOY: ..."
+function armarPedido() {
+    var errores = [];
+    var de = limpiar(document.getElementById('de').value);
+    var soy = document.querySelector('input[name=soy]:checked');
+    if (!de) errores.push('a. Escriba su nombre.');
+    if (!soy) errores.push('b. Marque si es hombre o mujer.');
+    var ts = document.querySelectorAll('.tarjeta'), lineas = [];
+    for (var i = 0; i < ts.length; i++) {
+        var para = limpiar(ts[i].querySelector('.para').value);
+        var rel = ts[i].dataset.rel, libre = ts[i].dataset.libre;
+        if (!para) errores.push('c. Tarjeta ' + (i + 1) + ': escriba el nombre de quien recibe.');
+        if (!rel) errores.push('d. Tarjeta ' + (i + 1) + ': toca "Es mi..." y elija su parentesco.');
+        var campoRel = (rel === 'Libre') ? 'ES MI: Libre | TEXTO: ' + libre : 'ES MI: ' + rel;
+        lineas.push((i + 1) + ') PARA: ' + para + ' | DE: ' + de + ' | ' + campoRel + ' | SOY: ' + (soy ? soy.value : ''));
+    }
+    if (errores.length) return { errores: errores };
+    var n = ts.length;
+    var texto = 'PEDIDO DE TARJETAS NAVIDAD 2026\n' +
+                'Cantidad: ' + n + '\n' +
+                'Total a pagar: S/ ' + total(n).toFixed(2) + '\n\n' +
+                lineas.join('\n') + '\n\n' +
+                'Ahora te envío mi voucher de Yape.';
+    return { texto: texto };
+}
+
+// En celulares abre WhatsApp en la misma pestana (los navegadores de Facebook/TikTok bloquean las ventanas nuevas).
+// En computadora lo abre en otra pestana.
+function irAWhatsApp(url) {
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) location.href = url;
+    else window.open(url, '_blank');
+}
+
+function enviar() {
+    var err = document.getElementById('err');
+    var r = armarPedido();
+    if (r.errores) {
+		err.innerHTML = '<p class="tit">Por favor, olvidó llenar el cuadro, mínimo una tarjeta solicitada:</p><div class="lista">⚠️ ' + r.errores.join('<br>⚠️ ') + '</div>';
+
+        err.style.display = 'block';
+        err.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
+    err.style.display = 'none';
+    var url = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(r.texto);
+    var rb = document.getElementById('respaldo');
+    rb.href = url;
+    rb.style.display = 'block';
+	document.getElementById('btnCopiar').style.display = 'block';
+    irAWhatsApp(url);
+    // si el usuario sigue en esta pagina, le muestra el enlace de respaldo
+    setTimeout(function () {
+        if (document.visibilityState === 'visible') rb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 1800);
+}
+
+/* ===== PANEL DE PARENTESCOS ===== */
+var filaActiva = null;
+
+function construirPanel() {
+    var h = '<button type="button" class="op libre ancho" onclick="abrirLibre()">✏️ Libre: escribo yo (mi princesa, mi osito...)</button>' +
+            '<div class="libre-caja" id="libreCaja">' +
+            '<p class="ej">Escribe cómo le dices a esa persona. Ej: <i>mi princesa</i>, <i>mi pequeño Superman</i>, <i>mi osito</i></p>' +
+            '<input type="text" id="libreTxt" maxlength="' + MAX_LIBRE + '" placeholder="mi princesa" autocomplete="off">' +
+            '<div class="acc"><button type="button" class="volver" onclick="cerrarLibre()">Volver</button><button type="button" class="listo" onclick="guardarLibre()">Listo</button></div></div>';
+    for (var g = 0; g < GRUPOS.length; g++) {
+        h += '<div class="gt">' + GRUPOS[g].t + '</div>';
+        for (var i = 0; i < GRUPOS[g].pares.length; i++) {
+            var p = GRUPOS[g].pares[i];
+			h += '<div class="par"><button type="button" class="op' + (p[1] ? '' : ' ancho') + '" data-v="' + p[0] + '" onclick="elegir(this)">' + p[0] + '</button>' +
+				(p[1] ? '<button type="button" class="op" data-v="' + p[1] + '" onclick="elegir(this)">' + p[1] + '</button>' : '') + '</div>';
+        }
+    }
+    h += '<div class="par" style="margin-top:6px"><button type="button" class="op" data-v="Colega" onclick="elegir(this)">Colega</button><button type="button" class="op" data-v="' + OTRA + '" onclick="elegir(this)">' + OTRA + '</button></div>';
+    document.getElementById('lista').innerHTML = h;
+}
+
+function abrirPanel(btn) {
+    filaActiva = btn.closest('.tarjeta');
+    cerrarLibre();
+    var ops = document.querySelectorAll('#lista .op[data-v]');
+    for (var i = 0; i < ops.length; i++) ops[i].classList.toggle('sel', ops[i].getAttribute('data-v') === filaActiva.dataset.rel);
+    document.getElementById('ov').classList.add('ver');
+    document.body.classList.add('abierto');
+    document.getElementById('lista').scrollTop = 0;
+}
+
+function cerrarPanel() {
+    document.getElementById('ov').classList.remove('ver');
+    document.body.classList.remove('abierto');
+    filaActiva = null;
+}
+
+function ponerRel(fila, nombre, libre) {
+    fila.dataset.rel = nombre;
+    fila.dataset.libre = libre || '';
+    var b = fila.querySelector('.relbtn');
+    b.textContent = libre ? '✏️ ' + libre : nombre;
+    b.classList.add('ok');
+}
+
+function elegir(op) {
+    if (!filaActiva) return;
+    var ops = document.querySelectorAll('#lista .op[data-v]');
+    for (var i = 0; i < ops.length; i++) ops[i].classList.remove('sel');
+    op.classList.add('sel');                       // se pone verdecito
+    ponerRel(filaActiva, op.getAttribute('data-v'), '');
+    setTimeout(cerrarPanel, 220);                  // y vuelve al pedido
+}
+
+function abrirLibre() {
+    document.getElementById('libreCaja').style.display = 'block';
+    var t = document.getElementById('libreTxt');
+    t.value = (filaActiva && filaActiva.dataset.libre) || '';
+    t.focus();
+}
+function cerrarLibre() { document.getElementById('libreCaja').style.display = 'none'; }
+
+function guardarLibre() {
+    var t = limpiar(document.getElementById('libreTxt').value);
+    if (!t) { document.getElementById('libreTxt').focus(); return; }
+    if (filaActiva) ponerRel(filaActiva, 'Libre', t.slice(0, MAX_LIBRE));
+    cerrarPanel();
+}
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') cerrarPanel();
+    if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'libreTxt') { e.preventDefault(); guardarLibre(); }
+});
+
+construirPanel();
+// Copia el pedido (respaldo para computadora o si WhatsApp no se abre)
+function copiar() {
+    var r = armarPedido(), err = document.getElementById('err'), btn = document.getElementById('btnCopiar');
+    if (r.errores) {
+		err.innerHTML = '<p class="tit">Por favor, olvidó llenar el cuadro, mínimo una tarjeta solicitada:</p><div class="lista">⚠️ ' + r.errores.join('<br>⚠️ ') + '</div>';
+        err.style.display = 'block';
+        err.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
+    err.style.display = 'none';
+    function listo() {
+        btn.textContent = '✅ Copiado. Pégalo en el chat de WhatsApp con +51 984 482 250';
+        setTimeout(function () { btn.textContent = '📋 Copiar pedido'; }, 5000);
+    }
+    function viejo() {
+        var t = document.createElement('textarea');
+        t.value = r.texto; t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); listo(); } catch (e) { alert('No se pudo copiar. Usa el botón verde de WhatsApp.'); }
+        t.remove();
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(r.texto).then(listo, viejo);
+    else viejo();
+}
+
+// La ayuda para computadora solo se muestra fuera de celulares
+if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) document.getElementById('ayudaPC').style.display = 'block';
+
+document.getElementById('yape').textContent = YAPE;
+agregar(false);
+</script>
+</body>
+</html>
